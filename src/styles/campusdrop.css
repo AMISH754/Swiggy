@@ -1,0 +1,256 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@property --beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.font-serif-editorial {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+.font-sans-clean {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.font-mono-data {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+body {
+  background-color: #060608;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Architectural subtle grid background */
+.bg-arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Signature Layer-Emerge + Moving Lime Outline on Hover */
+.layer-card-surface {
+  background: rgba(255, 255, 255, 0.08);
+  will-change: transform, box-shadow;
+}
+
+.layer-card-beam {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 250deg,
+    rgba(198, 244, 50, 0.35) 295deg,
+    #C6F432 340deg,
+    #ffffff 355deg,
+    transparent 360deg
+  );
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.layer-card-wrapper:hover .layer-card-surface {
+  transform: translateY(-10px) translateX(-4px) scale(1.015);
+  box-shadow:
+    14px 24px 44px -12px rgba(0, 0, 0, 0.85),
+    0 0 28px -8px rgba(198, 244, 50, 0.22);
+}
+
+.layer-card-wrapper:hover .layer-card-beam,
+.layer-card-surface.is-active .layer-card-beam {
+  opacity: 1;
+  animation: rotateBeam 2.6s linear infinite;
+}
+
+@keyframes rotateBeam {
+  from { --beam-angle: 0deg; }
+  to { --beam-angle: 360deg; }
+}
+
+/* Choreographed Directional Tab Transitions */
+@keyframes tabSlideInRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes tabSlideInLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+.tab-enter-right {
+  animation: tabSlideInRight 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tab-enter-left {
+  animation: tabSlideInLeft 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Staggered Cascade Entrance for Cards */
+@keyframes cardCascadeIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.stagger-item {
+  animation: cardCascadeIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+/* Kinetic Hero Text Reveal */
+@keyframes kineticSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(28px);
+    filter: blur(6px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0px);
+  }
+  85% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+    filter: blur(4px);
+  }
+}
+
+.animate-kinetic-phrase {
+  animation: kineticSlideUp 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Infinite Marquee Ticker */
+@keyframes marqueeLeft {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes marqueeRight {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0%); }
+}
+
+.animate-marquee-left {
+  display: flex;
+  width: max-content;
+  animation: marqueeLeft 28s linear infinite;
+}
+.animate-marquee-right {
+  display: flex;
+  width: max-content;
+  animation: marqueeRight 34s linear infinite;
+}
+
+/* Subtle Floating Bob for Hero Preview Cards */
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+.animate-float-delayed {
+  animation: floatSlow 6.5s ease-in-out 1.4s infinite;
+}
+
+/* Continuous Orbital Drift for Moving Hero Cards */
+@keyframes orbitCardA {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-0.6deg); }
+  33% { transform: translate3d(8px, -12px, 0) rotate(0.8deg); }
+  66% { transform: translate3d(-6px, -6px, 0) rotate(-0.4deg); }
+}
+@keyframes orbitCardB {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(0.6deg); }
+  50% { transform: translate3d(-10px, -9px, 0) rotate(-0.8deg); }
+}
+.animate-orbit-a {
+  animation: orbitCardA 7.2s ease-in-out infinite;
+}
+.animate-orbit-b {
+  animation: orbitCardB 6.1s ease-in-out 0.8s infinite;
+}
+
+/* Hero Text Landing Gravity Drop */
+@keyframes meteorTextLand {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, -72px, 0) scale(1.06);
+    filter: blur(10px);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(-2px, 6px, 0) scale(0.99);
+    filter: blur(0px);
+  }
+  84% {
+    transform: translate3d(0, -2px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+.animate-meteor-land {
+  animation: meteorTextLand 880ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Scroll-Triggered Section Reveal */
+.scroll-reveal-section {
+  opacity: 0;
+  transform: translate3d(0, 42px, 0) scale(0.985);
+  filter: blur(6px);
+  transition:
+    opacity 760ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 760ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform, filter;
+}
+.scroll-reveal-section.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0px);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #060608;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}

@@ -1,0 +1,26 @@
+:root {
+  --ink: #0e0b1f;
+  --ink-2: #17132e;
+  --ink-3: #241e45;
+  --flame: #ff7a1a;
+  --flame-glow: #ffb066;
+  --lime: #c6f432;
+  --berry: #ff4d7e;
+  --cream: #fff3e3;
+  --mist: #a9a3c7;
+  --line: rgba(255, 255, 255, 0.1);
+  --shadow-glow: 0 0 40px rgba(255, 122, 26, 0.35);
+  --radius-card: 24px;
+  --lime-text: #c6f432;
+}
+
+[data-theme='day'] {
+  --ink: #fff6ec;
+  --ink-2: #ffffff;
+  --ink-3: #ffe9d2;
+  --cream: #1b1433;
+  --mist: #6d6590;
+  --line: rgba(27, 20, 51, 0.12);
+  --shadow-glow: 0 0 40px rgba(255, 122, 26, 0.25);
+  --lime-text: #4c6b00;
+}
