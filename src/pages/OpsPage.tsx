@@ -102,7 +102,7 @@ export const OpsPage: React.FC<OpsPageProps> = ({
               className="animate-meteor-land font-mono-data text-xs text-[#C6F432] uppercase tracking-[0.2em]"
               style={{ animationDelay: '40ms' }}
             >
-              Swiggy Unit Economics
+              Swiggy Unit Economics · BIT Mesra, Ranchi
             </p>
             <h2
               className="animate-meteor-land font-serif-editorial text-5xl sm:text-6xl font-normal text-[#F5F5F0]"
@@ -177,7 +177,7 @@ export const OpsPage: React.FC<OpsPageProps> = ({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h3 className="font-serif-editorial text-3xl sm:text-4xl text-[#F5F5F0]">
-                  Hostel 1 – 13 Batch Intensity
+                  BIT Mesra · H1 – H13 Batch Intensity
                 </h3>
                 <p className="font-mono-data text-xs text-[#7A7E87] mt-1">
                   Hover any bar for live telemetry · Click to switch active hostel

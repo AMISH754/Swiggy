@@ -1,6 +1,7 @@
 import React from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import type { BatchSlot, CommittedOrder, Hostel } from '@/data/campusData'
+import type { StudentUser } from '@/data/studentAuth'
 import { LayerLiftCard } from '@/components/common/LayerLiftCard'
 import { GeometricQR } from '@/components/common/GeometricQR'
 
@@ -8,6 +9,7 @@ interface TrackPageProps {
   tabDirection: number
   currentHostel: Hostel
   currentSlot: BatchSlot
+  student?: StudentUser | null
   latestOrder: CommittedOrder | null
   orderLocked: boolean
   trackStage: number
@@ -19,6 +21,7 @@ export const TrackPage: React.FC<TrackPageProps> = ({
   tabDirection,
   currentHostel,
   currentSlot,
+  student,
   latestOrder,
   orderLocked,
   trackStage,
@@ -28,7 +31,7 @@ export const TrackPage: React.FC<TrackPageProps> = ({
   const displayHostelId = latestOrder?.hostelId || currentHostel.id
   const displayHostelName = latestOrder?.hostelName || currentHostel.name
   const displayWing = latestOrder?.hostelWing || currentHostel.wing
-  const displayBatchCode = latestOrder?.code || `CD-${currentHostel.id}-942`
+  const displayBatchCode = latestOrder?.code || `CD-BIT-${currentHostel.id}-942`
   const displaySlot = latestOrder?.slotTime || currentSlot.time
   const displayItems = latestOrder?.itemCount ?? 2
   const displayTotal = latestOrder?.total ?? 404
@@ -45,7 +48,7 @@ export const TrackPage: React.FC<TrackPageProps> = ({
     'Batch Locked',
     'Kitchen Preparing',
     'Rider En Route',
-    `At ${displayHostelName} Gate`,
+    `At BIT ${displayHostelName} Gate`,
   ]
 
   return (
@@ -138,7 +141,7 @@ export const TrackPage: React.FC<TrackPageProps> = ({
             <div className="space-y-6">
               <div className="space-y-1">
                 <p className="font-mono-data text-[11px] uppercase tracking-[0.2em] text-[#7A7E87]">
-                  Swiggy Gate Pickup Pass
+                  Swiggy Gate Pickup Pass · BIT Mesra
                 </p>
                 <h3 className="font-serif-editorial text-5xl sm:text-6xl font-normal text-[#F5F5F0]">
                   {displayHostelName}
@@ -164,6 +167,19 @@ export const TrackPage: React.FC<TrackPageProps> = ({
                     {trackStage === 3 ? 'Arrived' : `${18 - trackStage * 5} mins`}
                   </p>
                 </div>
+                {student && (
+                  <>
+                    <div className="hidden sm:block h-9 w-[1px] bg-white/[0.08]" />
+                    <div>
+                      <p className="font-mono-data text-[10px] uppercase tracking-widest text-[#7A7E87]">
+                        Pass Holder
+                      </p>
+                      <p className="font-mono-data text-sm text-[#F5F5F0] mt-2">
+                        {student.name} · {student.roomNo}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 

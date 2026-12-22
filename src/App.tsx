@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CheckCircle2 } from 'lucide-react'
 import {
+  BIT_MESRA,
   HERO_PHRASES,
   HOSTELS,
   MENU_ITEMS,
@@ -9,6 +11,7 @@ import {
   type BatchSlot,
   type CartEntry,
   type CommittedOrder,
+  type DineoutSpot,
   type Hostel,
   type McpLogEntry,
   type MenuItem,
@@ -16,6 +19,12 @@ import {
   type SlotKey,
   type TabId,
 } from '@/data/campusData'
+import {
+  clearStudentSession,
+  getStudentFirstName,
+  loadStudentSession,
+  type StudentUser,
+} from '@/data/studentAuth'
 import {
   fetchHostels,
   fetchLatestOrder,
@@ -26,12 +35,14 @@ import {
   resetDemoBackend,
   submitOrder,
   type FetchCampusMenuData,
+  type McpServerInfo,
 } from '@/services/api'
 import { SnowfallCanvas } from '@/components/common/SnowfallCanvas'
 import { TopNav } from '@/components/layout/TopNav'
 import { CartDrawer } from '@/components/drawers/CartDrawer'
 import { McpInspectorDrawer } from '@/components/drawers/McpInspectorDrawer'
 import { DemoControlPanel } from '@/components/demo/DemoControlPanel'
+import { AuthPage } from '@/pages/AuthPage'
 import { DropPage } from '@/pages/DropPage'
 import { MenuPage } from '@/pages/MenuPage'
 import { TrackPage } from '@/pages/TrackPage'
@@ -42,6 +53,11 @@ const HOSTELS_STORAGE_KEY = 'campusdrop_hostels_v1'
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('drop')
   const [tabDirection, setTabDirection] = useState(1)
+  const [student, setStudent] = useState<StudentUser | null>(() => loadStudentSession())
+  const [authDismissed, setAuthDismissed] = useState(false)
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
+  const [welcomeToast, setWelcomeToast] = useState<string | null>(null)
+  const showFullAuthScreen = !student && !authDismissed
   const [hostels, setHostels] = useState<Hostel[]>(() => {
     try {
       const saved = localStorage.getItem(HOSTELS_STORAGE_KEY)
@@ -60,6 +76,7 @@ export default function App() {
   const [peakSurge, setPeakSurge] = useState(false)
   const [opsMetrics, setOpsMetrics] = useState<OpsMetrics | null>(null)
   const [mcpMode, setMcpMode] = useState<'LIVE' | 'SIMULATED_FALLBACK'>('SIMULATED_FALLBACK')
+  const [mcpServers, setMcpServers] = useState<McpServerInfo[]>([])
 
   const navRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const [navPill, setNavPill] = useState({ left: 0, width: 0, ready: false })
@@ -80,12 +97,17 @@ export default function App() {
     {
       id: 'init-1',
       time: formatTimestamp(),
-      tool: 'swiggy_mcp.get_hostel_batch',
+      tool: 'swiggy_food.get_hostel_batch',
+      server: 'food',
       latency: 38,
       mode: 'FALLBACK',
       payload: {
+        campus: BIT_MESRA.shortName,
+        pincode: BIT_MESRA.pincode,
+        lat: BIT_MESRA.lat,
+        lng: BIT_MESRA.lng,
         hostel_id: 'H7',
-        wing: 'Sports Complex · Gate',
+        wing: 'Student Corridor · Dispensary',
         active_pool: '13/15 students',
         delivery_fee_inr: 0,
       },
@@ -117,14 +139,15 @@ export default function App() {
   const callMcpAndLog = useCallback(
     async <T extends Record<string, unknown> = Record<string, unknown>>(
       tool: string,
-      params: Record<string, unknown>
+      params: Record<string, unknown>,
+      server?: 'food' | 'im' | 'dineout' | 'scenes'
     ): Promise<T | null> => {
       try {
-        const res = await invokeMcp<T>(tool, params)
+        const res = await invokeMcp<T>(tool, params, server)
         pushMcpLog(res.tool, res.data as Record<string, unknown>, res.latency, res.mode)
         return res.data
       } catch {
-        pushMcpLog(`swiggy_mcp.${tool.replace(/^swiggy_mcp\./, '')}`, params, 28, 'FALLBACK')
+        pushMcpLog(`swiggy_${server || 'food'}.${tool.replace(/^swiggy_(?:mcp|food|im|dineout)\./, '')}`, params, 28, 'FALLBACK')
         return null
       }
     },
@@ -163,6 +186,9 @@ export default function App() {
         ])
         if (!active) return
         setMcpMode(status.mode)
+        if (Array.isArray(status.servers)) {
+          setMcpServers(status.servers)
+        }
         if (hostelRes.hostels?.length === 13) {
           setHostels(hostelRes.hostels)
         }
@@ -236,6 +262,7 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (showFullAuthScreen) return
     const updatePill = () => {
       const el = navRefs.current[activeTab]
       if (el) {
@@ -246,10 +273,13 @@ export default function App() {
         })
       }
     }
-    updatePill()
+    const rafId = window.requestAnimationFrame(updatePill)
     window.addEventListener('resize', updatePill)
-    return () => window.removeEventListener('resize', updatePill)
-  }, [activeTab])
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      window.removeEventListener('resize', updatePill)
+    }
+  }, [activeTab, showFullAuthScreen])
 
   useEffect(() => {
     const handleScroll = () => {
@@ -304,10 +334,14 @@ export default function App() {
     if (activeTab !== 'menu') return
     let active = true
     ;(async () => {
-      const data = await callMcpAndLog<FetchCampusMenuData>('fetch_campus_menu', {
-        hostel_id: currentHostel.id,
-        batch_slot: `${currentSlot.title} (${currentSlot.time})`,
-      })
+      const data = await callMcpAndLog<FetchCampusMenuData>(
+        'search_menu',
+        {
+          hostel_id: currentHostel.id,
+          batch_slot: `${currentSlot.title} (${currentSlot.time})`,
+        },
+        'food'
+      )
       if (!active) return
       if (data?.items && Array.isArray(data.items) && data.items.length > 0) {
         setMenuItems(data.items)
@@ -377,13 +411,52 @@ export default function App() {
       return { ...prev, [item.id]: next }
     })
     if (delta > 0) {
-      void callMcpAndLog('update_batch_cart', {
-        hostel_id: currentHostel.id,
-        item: item.name,
-        price_inr: item.price,
-        action: 'ADD',
-      })
+      void callMcpAndLog(
+        'update_cart',
+        {
+          hostel_id: currentHostel.id,
+          item: item.name,
+          restaurant: item.restaurant,
+          price_inr: item.price,
+          action: 'ADD',
+        },
+        item.source === 'im' ? 'im' : 'food'
+      )
     }
+  }
+
+  const handleInvokeDineout = (spot?: DineoutSpot, slot?: string) => {
+    if (spot && slot) {
+      void callMcpAndLog(
+        'get_available_slots',
+        {
+          restaurant_id: spot.id,
+          restaurant_name: spot.name,
+          preferred_slot: slot,
+          area: spot.area,
+        },
+        'dineout'
+      )
+    } else {
+      void callMcpAndLog(
+        'search_restaurants_dineout',
+        {
+          corridor: 'BIT Mesra · H.B. Road · Booty More',
+        },
+        'dineout'
+      )
+    }
+  }
+
+  const handleSelectInstamart = () => {
+    void callMcpAndLog(
+      'search_products',
+      {
+        hostel_id: currentHostel.id,
+        store: 'Swiggy Instamart · Mesra Dark Store',
+      },
+      'im'
+    )
   }
 
   const handleLockOrder = async () => {
@@ -401,7 +474,7 @@ export default function App() {
       setTrackStage(res.order.stage)
       setCart({})
       setIsCartOpen(false)
-      await callMcpAndLog('commit_batch_order', {
+      await callMcpAndLog('confirm_order', {
         batch_code: res.order.code,
         hostel: res.order.hostelName,
         slot: res.order.slotTime,
@@ -458,7 +531,7 @@ export default function App() {
       void patchOrderStage(activeCode, nextStage)
         .then((res) => {
           setLatestOrder(res.order)
-          void callMcpAndLog('track_batch_stage', {
+          void callMcpAndLog('track_order', {
             batch_code: res.order.code,
             hostel_id: res.order.hostelId,
             stage: res.order.stage,
@@ -476,6 +549,56 @@ export default function App() {
     handleSetTrackStage(nextStage)
   }
 
+  useEffect(() => {
+    if (!welcomeToast) return
+    const timeout = window.setTimeout(() => setWelcomeToast(null), 3400)
+    return () => window.clearTimeout(timeout)
+  }, [welcomeToast])
+
+  const handleAuthenticated = (verifiedStudent: StudentUser, isNewSignup: boolean) => {
+    setStudent(verifiedStudent)
+    setAuthDismissed(true)
+    setIsAuthModalOpen(false)
+    setSelectedHostelId(verifiedStudent.hostelId)
+    setActiveTab('drop')
+    setWelcomeToast(
+      isNewSignup
+        ? `Welcome, ${getStudentFirstName(verifiedStudent.name)} · Verified for ${verifiedStudent.hostelName}`
+        : `Signed in as ${verifiedStudent.name} · ${verifiedStudent.hostelId}`
+    )
+    pushMcpLog(
+      'swiggy_mcp.verify_student_session',
+      {
+        action: isNewSignup ? 'STUDENT_SIGNUP' : 'STUDENT_LOGIN',
+        student: verifiedStudent.name,
+        roll_no: verifiedStudent.rollNo,
+        hostel_id: verifiedStudent.hostelId,
+        room_no: verifiedStudent.roomNo,
+        auth_mode: 'DEMO_LOCAL_STORAGE',
+      },
+      19,
+      'FALLBACK'
+    )
+  }
+
+  const handleLogout = () => {
+    const prevName = student?.name || 'Student'
+    clearStudentSession()
+    setStudent(null)
+    setAuthDismissed(false)
+    setIsCartOpen(false)
+    setIsMcpOpen(false)
+    pushMcpLog(
+      'swiggy_mcp.student_sign_out',
+      {
+        previous_student: prevName,
+        session_cleared: true,
+      },
+      8,
+      'FALLBACK'
+    )
+  }
+
   const handleTogglePeakSurge = async () => {
     const next = !peakSurge
     setPeakSurge(next)
@@ -487,6 +610,19 @@ export default function App() {
     await refreshOpsMetrics()
   }
 
+  if (showFullAuthScreen) {
+    return (
+      <div className="min-h-screen bg-[#060608] text-[#F5F5F0] selection:bg-[#C6F432] selection:text-[#060608] antialiased overflow-x-hidden">
+        <SnowfallCanvas />
+        <AuthPage
+          variant="fullscreen"
+          onAuthenticated={handleAuthenticated}
+          onDismiss={() => setAuthDismissed(true)}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-[#060608] text-[#F5F5F0] selection:bg-[#C6F432] selection:text-[#060608] antialiased overflow-x-hidden">
       <SnowfallCanvas />
@@ -494,6 +630,7 @@ export default function App() {
       <TopNav
         activeTab={activeTab}
         currentHostel={currentHostel}
+        student={student}
         totalItems={totalItems}
         deliveryFeeSaved={deliveryFeeSaved}
         scrollProgress={scrollProgress}
@@ -502,7 +639,19 @@ export default function App() {
         onSwitchTab={switchTab}
         onOpenMcp={() => setIsMcpOpen(true)}
         onOpenCart={() => setIsCartOpen(true)}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onLogout={handleLogout}
       />
+
+      {welcomeToast && (
+        <div
+          role="status"
+          className="fixed top-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#0C0D10]/95 backdrop-blur-xl border border-[#C6F432]/40 shadow-2xl inline-flex items-center gap-2 font-mono-data text-xs text-[#F5F5F0] whitespace-nowrap"
+        >
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#C6F432]" strokeWidth={2.2} />
+          <span>{welcomeToast}</span>
+        </div>
+      )}
 
       {activeTab === 'drop' && (
         <DropPage
@@ -531,6 +680,8 @@ export default function App() {
           cart={cart}
           onUpdateCartQty={updateCartQty}
           onSwitchTab={switchTab}
+          onInvokeDineout={handleInvokeDineout}
+          onSelectInstamart={handleSelectInstamart}
         />
       )}
 
@@ -539,6 +690,7 @@ export default function App() {
           tabDirection={tabDirection}
           currentHostel={currentHostel}
           currentSlot={currentSlot}
+          student={student}
           latestOrder={latestOrder}
           orderLocked={orderLocked}
           trackStage={trackStage}
@@ -564,6 +716,7 @@ export default function App() {
         open={isCartOpen}
         currentHostel={currentHostel}
         currentSlot={currentSlot}
+        student={student}
         cartEntries={cartEntries}
         subtotal={subtotal}
         splitCount={splitCount}
@@ -575,10 +728,19 @@ export default function App() {
         onSwitchTab={switchTab}
       />
 
+      {isAuthModalOpen && (
+        <AuthPage
+          variant="modal"
+          onAuthenticated={handleAuthenticated}
+          onDismiss={() => setIsAuthModalOpen(false)}
+        />
+      )}
+
       <McpInspectorDrawer
         open={isMcpOpen}
         logs={mcpLogs}
         mcpMode={mcpMode}
+        servers={mcpServers}
         onClose={() => setIsMcpOpen(false)}
       />
 
