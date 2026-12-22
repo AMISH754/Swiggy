@@ -1,5 +1,25 @@
 export type TabId = 'drop' | 'menu' | 'track' | 'ops'
 export type SlotKey = 'late' | 'midnight' | 'dawn'
+export type SwiggyServiceId = 'food' | 'im' | 'dineout' | 'scenes'
+
+export interface SwiggyServiceInfo {
+  id: SwiggyServiceId
+  label: string
+  shortLabel: string
+  url: string
+  description: string
+  primaryTools: string[]
+  active: boolean
+  mode: 'LIVE' | 'SIMULATED_FALLBACK'
+  discoveredTools: string[]
+}
+
+export interface SwiggyAddress {
+  id: string
+  label: string
+  tag?: string
+  city?: string
+}
 
 export interface Hostel {
   id: string
@@ -27,6 +47,22 @@ export interface BatchSlot {
   saved: number
 }
 
+export interface StudentProfile {
+  id?: string
+  name: string
+  phone: string
+  hostel: string
+  room: string
+}
+
+export interface AssignedRider {
+  name: string
+  rating: string
+  bikeNo: string
+  batchFill: number
+  batchCap: number
+}
+
 export interface CommittedOrder {
   code: string
   hostelId: string
@@ -37,12 +73,40 @@ export interface CommittedOrder {
   slotTime: string
   items: CartEntry[]
   itemCount: number
+  subtotal?: number
   total: number
   splitCount: number
   perPersonShare: number
   deliveryFee: number
+  savedFee?: number
+  discountPct?: number
+  pricing?: {
+    distanceKm: number
+    baseFare: number
+    distanceCharge: number
+    surgeFee: number
+    soloDeliveryFee: number
+    ordersInBatch: number
+    batchCap: number
+    rawPooledFee: number
+    poolDiscount: number
+    tierWaiver: number
+    finalDeliveryFee: number
+    totalDiscount: number
+    discountPct: number
+    tierLabel: string
+    subtotal: number
+    grandTotal: number
+    splitCount: number
+    perPersonShare: number
+  }
   stage: number
   stageLabel: string
+  stageTimestamps?: Record<number, string>
+  status?: 'ACTIVE' | 'PICKED_UP'
+  pickedUpAt?: string | null
+  student?: StudentProfile | null
+  rider?: AssignedRider | null
   createdAt: string
   updatedAt: string
   overflowRiderSpawned?: boolean
@@ -70,9 +134,30 @@ export interface MenuItem {
   id: string
   name: string
   restaurant: string
+  restaurantId?: string
   category: string
   price: number
   tag: string
+  service?: SwiggyServiceId
+  rating?: string
+  deliveryTime?: string
+  isVeg?: boolean
+  imageUrl?: string
+  area?: string
+  source?: 'LIVE' | 'SIMULATED'
+}
+
+export interface SwiggyRestaurant {
+  id: string
+  name: string
+  cuisines: string[]
+  rating?: string
+  totalRatings?: string
+  costForTwo?: string
+  areaName?: string
+  deliveryTimeRange?: string
+  imageUrl?: string
+  availabilityStatus?: string
 }
 
 export interface CartEntry extends MenuItem {

@@ -11,8 +11,10 @@ dist-ssr/
 .env.*
 !.env.example
 
-# Runtime persisted demo state
+# Runtime persisted demo state & MCP OAuth tokens
+server/data/
 server/data/store.json
+server/data/mcp-auth.json
 
 # Logs
 *.log

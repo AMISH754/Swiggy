@@ -11,6 +11,8 @@ import {
 } from '@/data/campusData'
 import { LayerLiftCard } from '@/components/common/LayerLiftCard'
 import { ScrollReveal } from '@/components/common/ScrollReveal'
+import { SwiggyAddressBar } from '@/components/mcp/SwiggyAddressBar'
+import { calculateDeliveryPricing } from '@/engine/pricing'
 
 interface DropPageProps {
   tabDirection: number
@@ -23,8 +25,16 @@ interface DropPageProps {
   hostelSlots: BatchSlot[]
   nowMs: number
   elapsedSec: number
+  mcpMode: 'LIVE' | 'SIMULATED_FALLBACK'
+  addressId: string | null
+  locationLabel?: string | null
   onSelectHostel: (hostel: Hostel) => void
   onSelectSlot: (slot: BatchSlot, key: SlotKey) => void
+  onConnectSwiggy: () => void
+  onSyncAddresses: () => void
+  onUseMyLocation: (coords: { latitude: number; longitude: number; label: string }) => void
+  onSearchLocation: (query: string) => Promise<void>
+  onOpenMcp: () => void
   onSwitchTab: (tab: TabId) => void
 }
 
@@ -39,8 +49,16 @@ export const DropPage: React.FC<DropPageProps> = ({
   hostelSlots,
   nowMs,
   elapsedSec,
+  mcpMode,
+  addressId,
+  locationLabel,
   onSelectHostel,
   onSelectSlot,
+  onConnectSwiggy,
+  onSyncAddresses,
+  onUseMyLocation,
+  onSearchLocation,
+  onOpenMcp,
   onSwitchTab,
 }) => {
   const [parallax, setParallax] = useState({ x: 0, y: 0 })
@@ -229,8 +247,20 @@ export const DropPage: React.FC<DropPageProps> = ({
         </div>
       </section>
 
-      {/* MAIN CONTENT: HOSTEL 1 TO 13 SELECTOR + LIVE BATCH SLOTS */}
-      <main className="max-w-6xl mx-auto px-6 sm:px-10 py-20 space-y-24">
+      {/* MAIN CONTENT: SWIGGY MCP ADDRESS BAR + HOSTEL 1 TO 13 SELECTOR + LIVE BATCH SLOTS */}
+      <main className="max-w-6xl mx-auto px-6 sm:px-10 py-16 sm:py-20 space-y-20">
+        <SwiggyAddressBar
+          currentHostel={currentHostel}
+          mcpMode={mcpMode}
+          addressId={addressId}
+          locationLabel={locationLabel}
+          onConnectSwiggy={onConnectSwiggy}
+          onSyncAddresses={onSyncAddresses}
+          onUseMyLocation={onUseMyLocation}
+          onSearchLocation={onSearchLocation}
+          onOpenMcp={onOpenMcp}
+        />
+
         {/* HOSTEL 1–13 ARCHITECTURAL GRID */}
         <ScrollReveal>
           <section ref={hostelSectionRef} className="space-y-10">
@@ -317,6 +347,14 @@ export const DropPage: React.FC<DropPageProps> = ({
                   : Math.max(0, slot.initialSec - elapsedSec)
                 const fillPct = Math.min(100, Math.round((slot.joined / slot.capacity) * 100))
                 const isSelected = selectedSlotKey === key
+                const slotPricing = calculateDeliveryPricing({
+                  hostelId: currentHostel.id,
+                  slotKey: key,
+                  ordersInBatch: slot.joined,
+                  batchCap: slot.capacity,
+                  subtotal: 0,
+                  includeCurrentOrder: true,
+                })
 
                 return (
                   <LayerLiftCard
@@ -344,9 +382,19 @@ export const DropPage: React.FC<DropPageProps> = ({
                           </div>
                         </div>
 
-                        <span className="font-mono-data text-xs text-[#C6F432] bg-[#C6F432]/10 border border-[#C6F432]/25 px-3 py-1 rounded-full">
-                          ₹0 Fee
-                        </span>
+                        <div className="text-right space-y-1">
+                          <span className="inline-block font-mono-data text-xs text-[#C6F432] bg-[#C6F432]/10 border border-[#C6F432]/25 px-3 py-1 rounded-full">
+                            {slotPricing.finalDeliveryFee === 0
+                              ? '₹0 Fee'
+                              : `₹${slotPricing.finalDeliveryFee} Fee`}
+                          </span>
+                          <p className="font-mono-data text-[10px] text-[#7A7E87]">
+                            <span className="line-through mr-1">
+                              ₹{slotPricing.soloDeliveryFee}
+                            </span>
+                            <span className="text-[#C6F432]">-{slotPricing.discountPct}%</span>
+                          </p>
+                        </div>
                       </div>
 
                       <div className="space-y-3">
@@ -372,6 +420,25 @@ export const DropPage: React.FC<DropPageProps> = ({
                   </LayerLiftCard>
                 )
               })}
+            </div>
+            {/* Clear Primary Step Progression CTA */}
+            <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-[#0C0D10] border border-[#C6F432]/25">
+              <div className="space-y-1">
+                <p className="font-mono-data text-[10px] uppercase tracking-[0.2em] text-[#C6F432]">
+                  Step 1 Ready
+                </p>
+                <p className="font-serif-editorial text-2xl text-[#F5F5F0]">
+                  {currentHostel.name} · {currentSlot.title} ({currentSlot.time})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSwitchTab('menu')}
+                className="px-7 py-3.5 rounded-full bg-[#C6F432] text-[#060608] text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 hover:brightness-105 transition-all shadow-[0_0_24px_rgba(198,244,50,0.25)] shrink-0"
+              >
+                <span>Continue to Live Menu</span>
+                <ArrowRight className="w-4 h-4" strokeWidth={2} />
+              </button>
             </div>
           </section>
         </ScrollReveal>

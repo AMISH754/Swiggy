@@ -1,11 +1,14 @@
-import React from 'react'
-import { Activity, X } from 'lucide-react'
+import React, { useState } from 'react'
+import { Activity, LogOut, Plug, X } from 'lucide-react'
 import type { McpLogEntry } from '@/data/campusData'
 
 interface McpInspectorDrawerProps {
   open: boolean
   logs: McpLogEntry[]
   mcpMode?: 'LIVE' | 'SIMULATED_FALLBACK'
+  onConnectSwiggy?: () => Promise<void>
+  onDisconnectSwiggy?: () => Promise<void>
+  onTestAddresses?: () => Promise<void>
   onClose: () => void
 }
 
@@ -13,9 +16,24 @@ export const McpInspectorDrawer: React.FC<McpInspectorDrawerProps> = ({
   open,
   logs,
   mcpMode = 'SIMULATED_FALLBACK',
+  onConnectSwiggy,
+  onDisconnectSwiggy,
+  onTestAddresses,
   onClose,
 }) => {
+  const [connecting, setConnecting] = useState(false)
+
   if (!open) return null
+
+  const handleConnect = async () => {
+    if (!onConnectSwiggy) return
+    setConnecting(true)
+    try {
+      await onConnectSwiggy()
+    } finally {
+      setConnecting(false)
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -52,6 +70,40 @@ export const McpInspectorDrawer: React.FC<McpInspectorDrawerProps> = ({
         <p className="font-mono-data text-[11px] text-[#7A7E87]">
           Live tool-call stream triggered by Hostel 1–13 selection, menu actions, and batch commits.
         </p>
+
+        {/* Minimal Swiggy OAuth 2.1 + PKCE Connection Bar */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {mcpMode !== 'LIVE' ? (
+            <button
+              type="button"
+              onClick={() => void handleConnect()}
+              disabled={connecting}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#C6F432] text-[#060608] font-mono-data text-[11px] font-medium hover:brightness-105 disabled:opacity-60 transition-all"
+            >
+              <Plug className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>{connecting ? 'Starting OAuth...' : 'Swiggy Live Data (OTP)'}</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => void onTestAddresses?.()}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#C6F432]/15 border border-[#C6F432]/40 text-[#C6F432] font-mono-data text-[11px] hover:bg-[#C6F432]/20 transition-all"
+              >
+                <Activity className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Test get_addresses</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void onDisconnectSwiggy?.()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#0C0D10] border border-white/[0.1] text-[#7A7E87] hover:text-[#F5F5F0] font-mono-data text-[11px] transition-all"
+              >
+                <LogOut className="w-3 h-3" strokeWidth={1.75} />
+                <span>Disconnect</span>
+              </button>
+            </>
+          )}
+        </div>
 
         <div className="space-y-4">
           {logs.map((log) => (

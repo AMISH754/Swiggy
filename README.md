@@ -1,8 +1,8 @@
 # CampusDrop — Swiggy Food for Thought 2.0
 
-**Zero-fee pooled hostel gate deliveries powered by Swiggy MCP.**
+**Pooled hostel gate deliveries powered by the live Swiggy Food MCP.**
 
-CampusDrop is a full-stack functional prototype built for **Swiggy Food for Thought 2.0**. It solves two core campus food-delivery problems — high solo delivery fees (`₹45`/order) and late-night hostel gate chaos — by pooling student orders across **Hostels 1–13** into scheduled delivery windows with roommate bill splitting, a scannable QR gate pass, live Swiggy MCP tool streaming, and real-time unit-economics telemetry.
+CampusDrop is a full-stack web app built for **Swiggy Food for Thought 2.0**. It solves high solo delivery fees and late-night hostel gate chaos by batching orders across **Hostels 1–13** into scheduled delivery windows with a **transparent delivery cost & discount engine**, **live location-based Swiggy Food MCP discovery**, **student login sessions**, **roommate bill splitting**, a **sticky one-tap order bar**, a **live animated route tracker**, and a **high-contrast scannable QR Gate Pickup Pass**.
 
 > **Confidentiality Notice:** Per the Swiggy Food for Thought 2.0 competition rules, keep this repository **private** and do not publicly publish or showcase the prototype or materials without prior approval from Swiggy.
 
@@ -15,231 +15,244 @@ CampusDrop is a full-stack functional prototype built for **Swiggy Food for Thou
 ```mermaid
 flowchart LR
     subgraph Client["Frontend (Vite + React :5173)"]
+        Nav["Flow Stepper & Student Auth"]
         UI["Drop / Menu / Track / Ops"]
-        Cart["Cart & Roommate Split"]
+        Bar["StickyOrderBar & CartDrawer"]
         MCPUI["Swiggy MCP Live Drawer"]
-        LS["localStorage Backup"]
+        LS["localStorage Session & Cache"]
     end
 
     subgraph Server["Backend (Express API :3001)"]
         API["REST Routes (/api/*)"]
-        Store["Batch Pool Store (server/store.js)"]
+        Store["Pool, Orders & Auth (server/store.js)"]
         JSON["server/data/store.json"]
-        Bridge["MCP Client (server/mcpClient.js)"]
+        Bridge["OAuth 2.1 MCP Client (server/mcpClient.js)"]
+        AuthJSON["server/data/mcp-auth.json"]
     end
 
-    subgraph External["Swiggy MCP Layer"]
-        Live["Live Swiggy MCP Server (JSON-RPC)"]
+    subgraph External["External Live Services"]
+        Swiggy["Swiggy Food MCP (mcp.swiggy.com/food)"]
+        Geo["OpenStreetMap Nominatim"]
         Fallback["Structured Fallback Schema"]
     end
 
+    Nav --> UI
     UI -->|"fetch /api/*"| API
-    Cart -->|"POST /api/orders"| API
-    UI -.->|"offline cache"| LS
+    Bar -->|"POST /api/orders"| API
+    UI -.->|"cached location, auth & hostels"| LS
     API --> Store
     Store <--> JSON
     API -->|"POST /api/mcp/invoke"| Bridge
-    Bridge -->|"if SWIGGY_MCP_URL set"| Live
-    Bridge -->|"timeout / unset"| Fallback
-    Bridge -->|"latency + mode + payload"| MCPUI
+    API -->|"POST /api/mcp/location/search"| Geo
+    Bridge <--> AuthJSON
+    Bridge -->|"OAuth 2.1 + PKCE (LIVE)"| Swiggy
+    Bridge -->|"timeout / unauthenticated"| Fallback
+    Bridge -->|"mode + latency + structuredContent"| MCPUI
 ```
 
-### 2. End-to-End Student Order Journey
+### 2. End-to-End Student Journey
 
 ```mermaid
 sequenceDiagram
     actor Student
     participant App as "CampusDrop UI"
     participant API as "Express API"
-    participant MCP as "Swiggy MCP Bridge"
+    participant MCP as "Swiggy Food MCP"
     participant Store as "store.json"
 
+    Student->>App: Allow GPS or Enter City / Campus
+    App->>API: POST /api/mcp/location (or /location/search)
     Student->>App: Select Hostel (H1-H13) & Slot
-    App->>MCP: POST /api/mcp/invoke (get_hostel_batch)
-    MCP-->>App: Pool status + latency (LIVE / FALLBACK)
+    App->>App: Step 1 complete -> Continue to Live Menu
 
-    Student->>App: Open Menu & Search Dishes
     App->>MCP: POST /api/mcp/invoke (fetch_campus_menu)
-    MCP-->>App: Filtered campus dishes
+    MCP-->>App: Real nearby restaurants & dishes (LIVE)
+    Student->>App: Filter (Craving / Veg / Kitchen) & Add Dishes
+    App-->>Student: StickyOrderBar slides up with live fee math & split
 
-    Student->>App: Split Bill (1-4) & Copy Link
-    Student->>App: Click Join Hostel Batch
-    App->>API: POST /api/orders
-    API->>Store: Increment hostel pool & spawn overflow rider if full
-    Store-->>API: Batch code (e.g. CD-H7-942)
-    API-->>App: Committed order + updated hostels
-    App->>MCP: POST /api/mcp/invoke (commit_batch_order)
-    App->>App: Auto-route to Track + Scannable QR Pass
+    Student->>App: Click Place Order
+    opt Not logged in yet
+        App-->>Student: Open AuthModal (Quick Demo Login / Student Details)
+        Student->>API: POST /api/auth/login
+        API->>Store: Save student profile & session token
+    end
 
-    Student->>App: Simulate Next Stage
-    App->>API: PATCH /api/orders/:code/stage
-    API->>Store: Persist stage (0 to 3)
-    App->>MCP: POST /api/mcp/invoke (track_batch_stage)
+    App->>API: POST /api/orders (with student + pricing breakdown)
+    API->>Store: Increment hostel pool, assign rider, save stageTimestamps
+    Store-->>API: Batch Code (e.g. CD-H7-942)
+    App->>App: Auto-route to Live Track + Animated Route + White QR Pass
 
-    Student->>App: Open Ops / Toggle Peak Surge
-    App->>API: GET /api/ops/metrics
-    App->>MCP: POST /api/mcp/invoke (optimize_rider_pool)
+    loop Auto-Simulate (5s) or Manual
+        App->>API: PATCH /api/orders/:code/stage
+        API->>Store: Record HH:MM timestamp
+        App->>MCP: Log track_batch_stage
+    end
+
+    Student->>App: Confirm Pickup Received
+    App->>API: POST /api/orders/:code/pickup
+    API-->>App: Status = PICKED_UP (Celebration Banner)
 ```
 
-### 3. Delivery Stage Lifecycle
+### 3. Order & Delivery Lifecycle
 
 ```mermaid
 stateDiagram-v2
     [*] --> BatchLocked: "POST /api/orders"
-    BatchLocked --> KitchenPreparing: "PATCH stage = 1"
-    KitchenPreparing --> RiderEnRoute: "PATCH stage = 2"
-    RiderEnRoute --> AtHostelGate: "PATCH stage = 3 (ETA 0m)"
-    AtHostelGate --> [*]: "QR Pass Scanned"
+    BatchLocked --> KitchenPreparing: "PATCH stage = 1 (HH:MM)"
+    KitchenPreparing --> RiderEnRoute: "PATCH stage = 2 (HH:MM)"
+    RiderEnRoute --> AtHostelGate: "PATCH stage = 3 (HH:MM)"
+    AtHostelGate --> PickedUp: "POST /pickup (QR Scanned)"
+    PickedUp --> [*]
 ```
 
 ---
 
-## Key Features
+## Core Features
 
-### 1. Drop — Hostel 1–13 Batch Pool Engine (`src/pages/DropPage.tsx`)
-- Interactive selector for **all 13 campus hostels (`H1`–`H13`)** hydrated from `GET /api/hostels` with persistent JSON-file storage (`server/data/store.json`) and `localStorage` offline fallback.
-- **3 Delivery Windows** per hostel:
-  - **Late Study** (`10:30 PM`)
-  - **Midnight Drop** (`12:00 AM`)
-  - **Dawn Bite** (`1:30 AM`)
-- Countdown timers calculated from persistent `targetTimestamp` values so switching tabs never resets clocks.
-- Auto-spawns an overflow rider and expands capacity (`+5`) if a hostel pool exceeds its cap.
-- Editorial obsidian (`#060608`, `#0C0D10`) and electric lime (`#C6F432`) UI with `SnowfallCanvas`, `LayerLiftCard` (rotating conic-gradient lime beam + 3D tilt), `ScrollReveal`, kinetic hero phrases, marquee strip, and directional tab transitions.
+### 1. Step-by-Step User Flow & Top Navigation (`src/components/layout/TopNav.tsx`)
+- **Flow Progress Stepper:** `1. Campus & Hostel` → `2. Menu & Cart` → `3. Live Track` with lime checkmarks for completed steps (plus compact mobile strip).
+- **Active Selection Pill:** Displays `Hostel X · Slot Drop · City` and jumps back to Drop on click.
+- **Secondary Pills:** Subtle `Ops`, `MCP`, **Student Profile / Login Pill**, and Cart counter on the right.
 
-### 2. Menu — Dynamic Discovery & Instant Search (`src/pages/MenuPage.tsx`)
-- Fetches dishes via `POST /api/mcp/invoke` (`fetch_campus_menu`) for the active hostel and batch slot, gracefully falling back to the 8 curated campus items when offline.
-- Category filter pills (`All`, `Meals`, `Quick Bites`, `Drinks`) paired with a minimal single-line search bar filtering by dish name, restaurant, or tag in real time.
-- Inline `+ Add` / `− qty +` controls logging `update_batch_cart` calls to the Swiggy MCP stream.
+### 2. Student Login & Profile Session (`src/components/AuthModal.tsx`)
+- Distinct from Swiggy MCP OAuth (**"Swiggy Live Data (OTP)"**).
+- Fields: **Full Name**, **Phone / College Email**, **Default Hostel (`H1–H13`)**, and **Room Number**.
+- 1-click **Quick Demo Student Login** for fast hackathon walkthroughs.
+- Persists in `localStorage` + Zustand (`src/store/useCampusStore.ts`) and backend (`POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`).
+- Automatically prompts before checkout if logged out and attaches `student: { name, phone, hostel, room }` to every order.
 
-### 3. Batch Cart & Roommate Split (`src/components/drawers/CartDrawer.tsx`)
-- Displays live subtotal and waived delivery fee (`₹45` → `₹0`).
-- **Roommate Split** (`1–4` students) dynamically calculates per-person share (`₹X / each`).
-- **Copy Split Link** copies a formatted campus summary (e.g., `CampusDrop H7 10:30 PM · ₹202/person · ₹0 Delivery Fee`) with lime checkmark confirmation.
-- **Join Hostel X Batch** calls `POST /api/orders`, increments that hostel's live pool count, generates a unique batch code (e.g., `CD-H7-942`), clears the cart, logs `swiggy_mcp.commit_batch_order`, and auto-routes to **Track**.
+### 3. Live Location-Based Drop Selection (`src/pages/DropPage.tsx`, `src/components/mcp/SwiggyAddressBar.tsx`)
+- **No hardcoded default city** — auto-detects browser GPS or lets users enter any city/campus name (geocoded via OpenStreetMap Nominatim).
+- Shows live `mcp.swiggy.com/food` connection state, `addressId` or active location label, **`Use GPS`**, **`City / Campus + Enter`**, **`get_addresses`**, and **`Swiggy Live Data (OTP)`** / **`Inspect Swiggy Live Data`**.
+- **Hostels 1–13 Grid** hydrated from `GET /api/hostels` with live fill counts, density bars, and overflow rider spawning.
+- **3 Delivery Windows** (*Late Study 10:30 PM*, *Midnight Drop 12:00 AM*, *Dawn Bite 1:30 AM*) displaying persistent countdowns and **real dynamically calculated delivery fee badges** (e.g., `₹0 Fee`, `₹9 Fee`, `-%` off).
+- Clear **"Continue to Live Menu →"** primary CTA.
 
-### 4. Track — 4-Stage Gate Tracker & Scannable QR Pass (`src/pages/TrackPage.tsx`)
-- Bound to the most recently committed order from `GET /api/orders/latest`.
-- Interactive 4-stage timeline: **Batch Locked → Kitchen Preparing → Rider En Route → At Hostel Gate**.
-- **Simulate Next Stage** calls `PATCH /api/orders/:code/stage` and pushes live `track_batch_stage` events into the MCP Live drawer.
-- **Real Scannable QR Code** (`src/components/common/GeometricQR.tsx`, built with `qrcode.react`) styled in `#F5F5F0` and `#C6F432` on `#131418`, encoding:
-  ```json
-  { "batch": "CD-H7-942", "hostel": "H7", "slot": "10:30 PM", "items": 2, "total": 404 }
-  ```
+### 4. Live Swiggy Food Menu & Sticky Order Bar (`src/pages/MenuPage.tsx`, `src/components/StickyOrderBar.tsx`)
+- Pulls **real nearby Swiggy restaurants and dishes** directly from `https://mcp.swiggy.com/food` (`search_restaurants` + `search_menu`), reading `result.structuredContent`.
+- Works even if the connected Swiggy account has `0` saved addresses by passing live `latitude` / `longitude`.
+- **Quick Craving chips** (`Biryani`, `Pizza`, `Burger`, `Momos`, `Coffee`, `Dosa`), **Veg Only toggle** (`vegFilter: 1`), **Restaurants Near Campus carousel**, **Category pills**, **Kitchen pills**, and **Live Search + Enter**.
+- Selected dish cards highlight with a `#C6F432` ring glow, active quantity badge, and `− qty +` stepper.
+- **Sticky Bottom Order Bar** slides up whenever the cart has items — showing item count, hostel+slot, live total & discounted delivery badge, inline **Roommate Split (`1–4` + Copy Split icon)**, **Review Cart**, and Electric Lime **Place Order · ₹{total}**.
 
-### 5. Ops — Swiggy Unit Economics Dashboard (`src/pages/OpsPage.tsx`)
-- Live KPI cards backed by `GET /api/ops/metrics`:
-  - **Delivery Cost / Order** reduction %
-  - **Avg Batch Size** across all 13 hostels
-  - **Hostels Active** (`13/13`)
-  - **Rider Earnings / Hr** lift %
-- **13-Column Hostel Batch Intensity Visualizer** with aligned gridlines (`25%–100%`), `< 80%` / `≥ 80%` legend, hover telemetry strip, horizontal mobile scrolling, and click-to-switch hostel selection.
-- **Legacy Solo vs. CampusDrop Pooled** comparison card synced to live batch economics.
-- **Simulate Peak Surge** calls `POST /api/mcp/invoke` (`optimize_rider_pool`), updating KPIs, pooled riders, and all 13 bars smoothly.
+### 5. Transparent Delivery Cost & Discount Engine (`src/engine/pricing.ts`, `server/store.js`)
+- **Solo Baseline Fee:**
+  `Solo Fee = ₹25 (Base Fare) + round(Distance km × ₹6/km) + Slot Surge (₹0 Late Study, +₹10 Midnight/Dawn)`
+  - Each hostel (`H1–H13`) has its campus distance (`2.8 km – 4.1 km`).
+- **Pooled Batch Share:**
+  `Raw Pooled Fee = round(Solo Fee / Orders in Batch)`
+- **Progressive Discount Tiers:**
 
-### 6. Swiggy MCP Bridge & Live Inspector (`server/mcpClient.js`, `src/components/drawers/McpInspectorDrawer.tsx`)
-- Express backend bridge supporting real JSON-RPC `tools/call` requests with a `3.5s` timeout.
-- Automatic graceful fallback (`DEMO_FALLBACK_MODE=true`) returning structured Swiggy-schema responses tagged `FALLBACK` / `SIMULATED` so demos never break.
-- Live slide-over inspector drawer displaying full tool names, `LIVE` / `SIMULATED` badge per entry, real round-trip execution latency in `ms`, timestamps, and raw JSON payloads.
+| Orders in Batch | Tier Name | Student Delivery Fee |
+|---|---|---|
+| `1` | **Solo** | Full solo fee (`0%` off) |
+| `2 – 4` | **Pooling** | `max(₹12, round(Solo / N))` |
+| `5 – 9` | **Half Pool** | `max(₹9, round(Solo / N) - ₹2)` |
+| `10+` & Subtotal `< ₹199` | **Super Batch** | `min(₹5, round(Solo / N))` |
+| `10+` & Subtotal `≥ ₹199` | **Zero-Fee Drop** | **`₹0 FREE` (`100%` off)** |
 
-### 7. Demo Controls & Fail-Safes
-- **`D`**: Toggle the floating **Demo Control Panel** (`src/components/demo/DemoControlPanel.tsx`) to simulate time stages, add `+1`/`+5` orders, edit the survey insight stat, or switch views.
-- **`Shift + Alt + R`**: Hidden keyboard shortcut calling `POST /api/demo/reset` to reset all 13 hostel pools, cart, tracker, and Ops metrics cleanly between video takes.
-- Full recording script available in [`DEMO_RUNBOOK.md`](./DEMO_RUNBOOK.md).
+- Shown live inside **CartDrawer** (expandable *"How delivery fee is calculated"* + pool tier bar + `nextTierHint`), **StickyOrderBar**, **DropPage slot cards**, **TrackPage**, and an interactive **Ops Calculator**.
+
+### 6. Live Order Tracking & High-Contrast QR Pass (`src/pages/TrackPage.tsx`)
+- **Animated Campus Route Map:** `Kitchen ───🛵─── Campus Gate ─── Hostel H{X} Gate` with smoothly moving scooter icon, pulsing lime indicator, and live 1-second **Countdown ETA**.
+- **4-Stage Interactive Timeline** with exact `HH:MM` timestamps persisted in `store.json` via `PATCH /api/orders/:code/stage`.
+- **Auto-Simulate Live Delivery** toggle (advances stages every 5 seconds hands-free) + manual **Next Stage** button.
+- **Assigned Pooled Rider Card:** Rider name, rating, bike number, batch fill (`X/15 pooled`), saved fee, plus working **Ping Rider** and **Share Live Status** buttons.
+- **High-Contrast White QR Gate Pickup Pass** (`qrcode.react`) encoding `{ batch, student, room, hostel, slot, items, total }`, showing Student Name, Room No, Hostel Gate, Batch Code, Split Share, and **Copy Roommate Split**.
+- **Confirm Pickup Received** (`POST /api/orders/:code/pickup`) triggers a clean **"Order Delivered · You saved ₹X!"** celebration banner + **"Start New Order →"**.
+- **Recent Campus Batches** order history section from `GET /api/orders`.
+
+### 7. Ops Unit Economics Dashboard (`src/pages/OpsPage.tsx`)
+- 4 live KPI cards from `GET /api/ops/metrics`: **Delivery Cost / Order %**, **Avg Batch Size**, **Hostels Active (`13/13`)**, and **Rider Earnings / Hr %**.
+- **13-Column Hostel Batch Intensity Visualizer** with hover telemetry strip, aligned `25%–100%` gridlines, `< 80%` / `≥ 80%` legend, horizontal mobile scroll, and click-to-switch hostel.
+- **Simulate Peak Surge** calling `POST /api/mcp/invoke` (`optimize_rider_pool`).
+- **Legacy Solo vs. CampusDrop Pooled** comparison card.
+- **Interactive Delivery Cost & Discount Calculator** (sliders for `Batch Size 1–15`, `Distance 1–6 km`, and `Midnight Surge`).
+- **Swiggy Food MCP Bridge strip** displaying live connection status, active region, **Total Calls**, and **Live Calls**.
+
+### 8. Swiggy MCP Live Inspector & Demo Controls
+- **Swiggy MCP Live Drawer** (`src/components/drawers/McpInspectorDrawer.tsx`): OAuth 2.1 + PKCE login button (`Swiggy Live Data (OTP)`), `Test get_addresses`, `Disconnect`, untruncated tool names, `LIVE` / `SIMULATED` badges, actual latency in `ms`, and raw JSON payloads.
+- **Custom SVG Favicon** (`public/favicon.svg`): Obsidian + Electric Lime drop-pin mark.
+- **Shortcuts:** `D` (toggle `DemoControlPanel`), `Shift + Alt + R` (`POST /api/demo/reset`).
 
 ---
 
-## Architecture & Tech Stack
+## Tech Stack & Folder Structure
 
 - **Frontend:** React 18, TypeScript, Vite 6, Tailwind CSS 3, `lucide-react`, `qrcode.react`, `zustand`
-- **Backend:** Node.js, Express, CORS, `dotenv` (ES Modules)
-- **Persistence:** JSON file-backed store (`server/data/store.json`) + `localStorage` fallback
-- **Typography:** `Cormorant Garamond`, `Inter`, `JetBrains Mono`
-- **Color Palette:** Obsidian (`#060608`, `#0C0D10`, `#131418`), Warm White (`#F5F5F0`), Muted Slate (`#7A7E87`), Electric Lime (`#C6F432`)
-- **Dev Tooling:** `concurrently`, Vitest (`vitest run`), TypeScript (`tsc -b`)
+- **Backend:** Node.js, Express, CORS, `dotenv`, `@modelcontextprotocol/sdk` (v1.32.3)
+- **Design:** Obsidian (`#060608`, `#0C0D10`, `#131418`) + Electric Lime (`#C6F432`), fonts `Cormorant Garamond` / `Inter` / `JetBrains Mono`
+- **Tests:** Vitest (`10/10` unit tests passing)
 
 ```text
 .
+├── public/
+│   └── favicon.svg                 # Custom Obsidian + Lime CampusDrop icon
 ├── server/
-│   ├── index.js                # Express API server & REST routes (port 3001)
-│   ├── mcpClient.js            # Swiggy MCP JSON-RPC client + graceful fallback
-│   ├── store.js                # Stateful Hostels 1–13, slots, orders & ops math
-│   └── data/store.json         # Auto-generated persistent state file
+│   ├── index.js                    # Express API, OAuth 2.1, auth & order routes
+│   ├── mcpClient.js                # Live Swiggy Food MCP client + fallback + geocoder
+│   ├── store.js                    # Hostels, orders, pricing, riders, auth sessions
+│   └── data/                       # Runtime JSON files (gitignored)
+│       ├── store.json
+│       └── mcp-auth.json
 ├── src/
-│   ├── App.tsx                 # Root state, API hydration, MCP calls, tab routing
-│   ├── main.tsx                # App entry point & global stylesheet imports
-│   ├── index.css               # Base Tailwind styles
-│   ├── styles/
-│   │   ├── tokens.css          # CSS custom properties
-│   │   └── campusdrop.css      # Fonts, @property --beam-angle & custom animations
-│   ├── data/
-│   │   └── campusData.ts       # Shared types, seeded hostels, menu & formatters
-│   ├── services/
-│   │   └── api.ts              # Typed frontend client for /api/* endpoints
-│   ├── store/
-│   │   └── useCampusStore.ts   # Zustand store powering DemoControlPanel
+│   ├── App.tsx                     # Root state, auto-GPS, auth, MCP & routing
+│   ├── data/campusData.ts          # Shared TypeScript interfaces & constants
 │   ├── engine/
-│   │   ├── batching.ts         # Batch calculation utilities
-│   │   ├── batching.test.ts    # Vitest unit tests (5 tests)
-│   │   └── simulator.ts        # Time-stage simulation helpers
+│   │   ├── batching.ts             # Batch lifecycle & grouping helpers
+│   │   ├── batching.test.ts        # 5 unit tests
+│   │   ├── pricing.ts              # Transparent delivery fee & discount formula
+│   │   ├── pricing.test.ts         # 5 unit tests
+│   │   └── simulator.ts            # Time-stage simulation helpers
+│   ├── services/api.ts             # Typed REST client for /api/*
+│   ├── store/useCampusStore.ts     # Zustand store (student session + demo state)
 │   ├── pages/
-│   │   ├── DropPage.tsx        # Hero, marquee, Hostel 1–13 grid & batch slots
-│   │   ├── MenuPage.tsx        # Dynamic menu, category pills & instant search
-│   │   ├── TrackPage.tsx       # 4-stage timeline & scannable QR pickup pass
-│   │   └── OpsPage.tsx         # Live KPIs, 13-bar chart & unit-economics view
+│   │   ├── DropPage.tsx            # Hero, address bar, Hostels 1–13 & slots
+│   │   ├── MenuPage.tsx            # Live Swiggy restaurants, dishes & filters
+│   │   ├── TrackPage.tsx           # Route map, ETA, rider card, QR pass & history
+│   │   └── OpsPage.tsx             # KPIs, 13-bar chart, calculator & MCP telemetry
 │   └── components/
-│       ├── common/             # GeometricQR, LayerLiftCard, ScrollReveal, SnowfallCanvas
-│       ├── layout/             # TopNav
-│       ├── drawers/            # CartDrawer, McpInspectorDrawer
-│       └── demo/               # DemoControlPanel
-├── .env.example                # Swiggy MCP configuration template
-├── DEMO_RUNBOOK.md             # 6-click video walkthrough script
-├── vite.config.ts              # Vite config + /api proxy to localhost:3001
-└── package.json                # Unified scripts & dependencies
+│       ├── AuthModal.tsx           # Student Login modal + Quick Demo Login
+│       ├── StickyOrderBar.tsx      # Slide-up bottom bar with inline split & CTA
+│       ├── common/                 # GeometricQR, LayerLiftCard, ScrollReveal, SnowfallCanvas, ToastBanner
+│       ├── demo/                   # DemoControlPanel (D)
+│       ├── drawers/                # CartDrawer, McpInspectorDrawer
+│       ├── layout/                 # TopNav (Flow Stepper + Active Pill + Auth)
+│       └── mcp/                    # SwiggyAddressBar
+├── .env.example
+├── .gitignore
+├── DEMO_RUNBOOK.md
+├── vite.config.ts
+└── package.json
 ```
 
 ---
 
 ## Quick Start
 
-### Prerequisites
-- Node.js `18+` (recommended for native `fetch` and `performance.now()`)
-- npm `9+`
-
 ### 1. Install Dependencies
 ```bash
 npm install
 ```
 
-### 2. Configure Environment (Optional for Live Swiggy MCP)
+### 2. Configure `.env` (Optional)
 Copy `.env.example` to `.env`:
 
-```bash
-cp .env.example .env
-```
-
 ```env
-SWIGGY_MCP_URL=https://<your-swiggy-mcp-endpoint>
-SWIGGY_MCP_TOKEN=<your-swiggy-mcp-token>
+SWIGGY_MCP_URL=https://mcp.swiggy.com/food
+SWIGGY_MCP_TOKEN=
+SWIGGY_MCP_REDIRECT_URI=http://localhost:3001/api/mcp/oauth/callback
 DEMO_FALLBACK_MODE=true
 PORT=3001
 ```
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `SWIGGY_MCP_URL` | No | `""` | Live Swiggy MCP server endpoint (JSON-RPC `tools/call`). When blank, runs in `SIMULATED_FALLBACK` mode. |
-| `SWIGGY_MCP_TOKEN` | No | `""` | Optional Bearer token sent in the `Authorization` header. |
-| `DEMO_FALLBACK_MODE` | No | `true` | Automatically falls back to structured Swiggy-schema responses if the live server times out or is unreachable. |
-| `PORT` | No | `3001` | Express API server port. |
+You do **not** need a pre-registered Client ID on `http://localhost` — Dynamic Client Registration + OAuth 2.1 with PKCE works directly via the **`Swiggy Live Data (OTP)`** button inside the app.
 
-> **Security Note:** Never commit `.env` or real tokens to Git. Add `.env` and `node_modules/` to `.gitignore` before pushing to a remote repository.
-
-### 3. Start Full-Stack App (1 Command)
+### 3. Run Frontend + Backend (1 Command)
 ```bash
 npm run dev
 ```
-
-This starts both servers concurrently:
-- **Frontend (Vite):** `http://localhost:5173` (proxies `/api` → `http://localhost:3001`)
+- **Frontend (Vite):** `http://localhost:5173`
 - **Backend API & MCP Bridge:** `http://localhost:3001`
 
 ---
@@ -249,42 +262,38 @@ This starts both servers concurrently:
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/health` | Service health check |
-| `GET` | `/api/mcp/status` | Returns MCP connection mode (`LIVE` vs `SIMULATED_FALLBACK`) and available tool list |
-| `POST` | `/api/mcp/invoke` | Executes `{ tool, params }`, measures execution latency in `ms`, returns `{ ok, mode, tool, latency, data, timestamp }` |
-| `GET` | `/api/hostels` | Returns live state of Hostels `H1`–`H13` and their 3 batch slots |
-| `POST` | `/api/hostels/:id/join` | Increments active slot fill count (`{ slotKey }`), auto-spawns overflow rider when full, recalculates density |
-| `POST` | `/api/orders` | Creates a persisted order, generates batch code (`CD-H7-942`), updates hostel pool |
-| `GET` | `/api/orders/latest` | Returns the most recently committed order for the Track tab |
-| `PATCH` | `/api/orders/:code/stage` | Updates order stage (`0`–`3`) or cycles to the next stage |
-| `GET` | `/api/ops/metrics` | Computes live delivery cost reduction %, avg batch size, active hostels, rider earnings lift %, and per-hostel utilization |
-| `POST` | `/api/demo/reset` | Resets all 13 hostel pools, peak surge state, and committed orders back to demo baseline |
-
-### Available Swiggy MCP Tools
-- `get_hostel_batch` — returns pool fill, riders, density, and zero-fee status for a hostel
-- `fetch_campus_menu` — returns eligible campus dishes and kitchens filtered by category/query
-- `update_batch_cart` — logs cart additions and free-drop eligibility
-- `verify_cart_offers` — verifies `CAMPUSDROP_ZERO_FEE` waiver (`₹45` saved)
-- `commit_batch_order` — confirms locked batch order metadata
-- `track_batch_stage` — emits live status & ETA updates across the 4 delivery stages
-- `optimize_rider_pool` — toggles standard vs. midnight peak surge optimization across all 13 hostels
+| `POST` | `/api/auth/login` | Save/update student profile & return session token |
+| `GET` | `/api/auth/me` | Fetch active student profile by Bearer token |
+| `POST` | `/api/auth/logout` | Clear active student session |
+| `GET` | `/api/mcp/status` | Live/Fallback mode, active coords, tool list, call stats |
+| `GET` | `/api/mcp/services` | Official Swiggy MCP service metadata |
+| `POST` | `/api/mcp/location` | Set user GPS coordinates |
+| `POST` | `/api/mcp/location/search` | Geocode city/campus name via Nominatim |
+| `GET` | `/api/mcp/oauth/start` | Start OAuth 2.1 + PKCE + Dynamic Client Registration |
+| `GET` | `/api/mcp/oauth/callback` | Exchange auth code for tokens & run `get_addresses` |
+| `POST` | `/api/mcp/oauth/disconnect` | Clear saved Swiggy MCP OAuth tokens |
+| `POST` | `/api/mcp/invoke` | Run live Swiggy MCP tool (or fallback) & measure latency |
+| `GET` | `/api/hostels` | Current state of Hostels `H1–H13` and 3 batch slots |
+| `POST` | `/api/hostels/:id/join` | Increment slot fill & auto-spawn overflow rider if full |
+| `GET` | `/api/orders` | Recent campus batch order history |
+| `POST` | `/api/orders` | Persist order with student, rider, pricing & `stageTimestamps` |
+| `GET` | `/api/orders/latest` | Most recently committed order |
+| `PATCH` | `/api/orders/:code/stage` | Update stage (`0–3`) & persist `HH:MM` timestamp |
+| `POST` | `/api/orders/:code/pickup` | Mark order as `PICKED_UP` |
+| `GET` | `/api/ops/metrics` | Live unit-economics KPIs & per-hostel utilization |
+| `POST` | `/api/demo/reset` | Reset pools, surge, and orders to fresh demo baseline |
 
 ---
 
-## Scripts
+## Scripts & Shortcuts
 
 | Command | Action |
 |---|---|
-| `npm run dev` | Starts Express API (`3001`) and Vite frontend (`5173`) together |
-| `npm run dev:client` | Starts only the Vite frontend |
-| `npm run server` | Starts only the Express API & MCP bridge |
+| `npm run dev` | Starts Express API (`3001`) + Vite frontend (`5173`) |
 | `npm run typecheck` | Runs TypeScript check (`tsc -b`) |
-| `npm test` | Runs Vitest unit tests (`src/engine/batching.test.ts`) |
+| `npm test` | Runs Vitest unit tests (`batching.test.ts` + `pricing.test.ts` — 10 tests) |
 | `npm run build` | Builds production bundle into `dist/` |
-| `npm run preview` | Previews the production build locally |
-
----
-
-## Keyboard Shortcuts
+| `npm run preview` | Previews production build locally |
 
 | Shortcut | Action |
 |---|---|

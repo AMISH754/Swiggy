@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Bike, Zap } from 'lucide-react'
 import type { Hostel, OpsMetrics } from '@/data/campusData'
+import { calculateDeliveryPricing } from '@/engine/pricing'
 import { LayerLiftCard } from '@/components/common/LayerLiftCard'
 import { ScrollReveal } from '@/components/common/ScrollReveal'
 
@@ -8,6 +9,9 @@ interface OpsPageProps {
   tabDirection: number
   hostels: Hostel[]
   opsMetrics: OpsMetrics | null
+  mcpMode?: 'LIVE' | 'SIMULATED_FALLBACK'
+  locationLabel?: string | null
+  mcpStats?: { totalToolCalls: number; liveToolCalls: number }
   currentHostel: Hostel
   selectedHostelId: string
   peakSurge: boolean
@@ -19,6 +23,9 @@ export const OpsPage: React.FC<OpsPageProps> = ({
   tabDirection,
   hostels,
   opsMetrics,
+  mcpMode = 'SIMULATED_FALLBACK',
+  locationLabel,
+  mcpStats,
   currentHostel,
   selectedHostelId,
   peakSurge,
@@ -27,6 +34,20 @@ export const OpsPage: React.FC<OpsPageProps> = ({
 }) => {
   const [hoveredHostelId, setHoveredHostelId] = useState<string | null>(null)
   const [opsBarsReady, setOpsBarsReady] = useState(false)
+  const [simBatchSize, setSimBatchSize] = useState(12)
+  const [simDistanceKm, setSimDistanceKm] = useState(3.3)
+  const [simSurge, setSimSurge] = useState(false)
+
+  const simPricing = useMemo(
+    () =>
+      calculateDeliveryPricing({
+        distanceKm: simDistanceKm,
+        slotKey: simSurge ? 'midnight' : 'late',
+        ordersInBatch: simBatchSize,
+        subtotal: 299,
+      }),
+    [simBatchSize, simDistanceKm, simSurge]
+  )
 
   useEffect(() => {
     setOpsBarsReady(false)
@@ -413,6 +434,163 @@ export const OpsPage: React.FC<OpsPageProps> = ({
                 </div>
               </div>
             </LayerLiftCard>
+          </div>
+        </ScrollReveal>
+
+        {/* Interactive Delivery Cost & Discount Formula Simulator */}
+        <ScrollReveal delay={180}>
+          <div className="rounded-2xl bg-[#0C0D10] border border-white/[0.08] p-6 sm:p-10 space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <p className="font-mono-data text-[10px] uppercase tracking-[0.2em] text-[#C6F432]">
+                  Pricing Engine
+                </p>
+                <h3 className="font-serif-editorial text-3xl sm:text-4xl text-[#F5F5F0] mt-1">
+                  Delivery Cost & Discount Calculator
+                </h3>
+                <p className="font-mono-data text-[11px] text-[#7A7E87] mt-1">
+                  Solo = ₹25 base + (km × ₹6) + surge · Batch = Solo ÷ Orders (₹0 at 10+ & ≥ ₹199)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSimSurge((p) => !p)}
+                className={`self-start sm:self-auto px-4 py-2 rounded-full font-mono-data text-[11px] border transition-all ${
+                  simSurge
+                    ? 'bg-[#C6F432] text-[#060608] border-[#C6F432] font-medium'
+                    : 'bg-[#131418] text-[#7A7E87] border-white/[0.1] hover:text-[#F5F5F0]'
+                }`}
+              >
+                {simSurge ? 'Midnight Surge +₹10 ON' : 'Late Study (No Surge)'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2.5">
+                <div className="flex justify-between font-mono-data text-xs">
+                  <span className="text-[#7A7E87]">Students in Hostel Batch</span>
+                  <span className="text-[#C6F432]">{simBatchSize} orders</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={15}
+                  value={simBatchSize}
+                  onChange={(e) => setSimBatchSize(Number(e.target.value))}
+                  aria-label="Students in hostel batch"
+                  className="w-full accent-[#C6F432]"
+                />
+                <div className="flex justify-between font-mono-data text-[9px] text-[#7A7E87]">
+                  <span>1 (Solo)</span>
+                  <span>5 (Half Pool)</span>
+                  <span>10+ (Zero-Fee)</span>
+                  <span>15 (Full)</span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex justify-between font-mono-data text-xs">
+                  <span className="text-[#7A7E87]">Kitchen → Hostel Distance</span>
+                  <span className="text-[#C6F432]">{simDistanceKm.toFixed(1)} km</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={6}
+                  step={0.1}
+                  value={simDistanceKm}
+                  onChange={(e) => setSimDistanceKm(Number(e.target.value))}
+                  aria-label="Kitchen to hostel distance"
+                  className="w-full accent-[#C6F432]"
+                />
+                <div className="flex justify-between font-mono-data text-[9px] text-[#7A7E87]">
+                  <span>1.0 km</span>
+                  <span>3.5 km</span>
+                  <span>6.0 km</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 p-5 rounded-xl bg-[#060608]/80 border border-white/[0.06]">
+              <div>
+                <p className="font-mono-data text-[10px] uppercase tracking-widest text-[#7A7E87]">
+                  Solo Swiggy Fee
+                </p>
+                <p className="font-serif-editorial text-3xl text-[#F5F5F0]/75 line-through mt-1">
+                  ₹{simPricing.soloDeliveryFee}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono-data text-[10px] uppercase tracking-widest text-[#7A7E87]">
+                  Student Pays
+                </p>
+                <p className="font-serif-editorial text-3xl text-[#C6F432] mt-1">
+                  {simPricing.finalDeliveryFee === 0 ? '₹0' : `₹${simPricing.finalDeliveryFee}`}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono-data text-[10px] uppercase tracking-widest text-[#7A7E87]">
+                  Discount Unlocked
+                </p>
+                <p className="font-serif-editorial text-3xl text-[#C6F432] mt-1">
+                  -{simPricing.discountPct}%
+                </p>
+              </div>
+              <div>
+                <p className="font-mono-data text-[10px] uppercase tracking-widest text-[#7A7E87]">
+                  Batch Total Saved
+                </p>
+                <p className="font-serif-editorial text-3xl text-[#F5F5F0] mt-1">
+                  ₹{simPricing.totalDiscount * simBatchSize}
+                </p>
+              </div>
+            </div>
+          </div>
+        </ScrollReveal>
+
+        {/* Live Swiggy Food MCP Telemetry Strip (real connected server only) */}
+        <ScrollReveal delay={200}>
+          <div className="rounded-2xl bg-[#0C0D10] border border-white/[0.08] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    mcpMode === 'LIVE' ? 'bg-[#C6F432] animate-pulse' : 'bg-[#7A7E87]'
+                  }`}
+                />
+                <p className="font-mono-data text-[10px] uppercase tracking-[0.2em] text-[#C6F432]">
+                  {mcpMode === 'LIVE' ? 'Connected Live' : 'Fallback Mode'} · mcp.swiggy.com/food
+                </p>
+              </div>
+              <h3 className="font-serif-editorial text-2xl sm:text-3xl text-[#F5F5F0]">
+                Swiggy Food MCP Bridge
+              </h3>
+              <p className="font-mono-data text-[11px] text-[#7A7E87]">
+                Active region: {locationLabel || 'Not set yet'}
+              </p>
+            </div>
+
+            {mcpStats && (
+              <div className="flex items-center gap-6 font-mono-data text-xs shrink-0">
+                <div>
+                  <p className="text-[10px] uppercase tracking-widest text-[#7A7E87]">
+                    Total Calls
+                  </p>
+                  <p className="font-serif-editorial text-3xl text-[#F5F5F0]">
+                    {mcpStats.totalToolCalls}
+                  </p>
+                </div>
+                <div className="h-9 w-[1px] bg-white/[0.08]" />
+                <div>
+                  <p className="text-[10px] uppercase tracking-widest text-[#7A7E87]">
+                    Live Calls
+                  </p>
+                  <p className="font-serif-editorial text-3xl text-[#C6F432]">
+                    {mcpStats.liveToolCalls}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </ScrollReveal>
       </main>

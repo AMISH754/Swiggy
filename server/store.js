@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -74,6 +75,20 @@ export function buildSlotsForHostel(hostel, baseTimeMs = Date.now()) {
   ]
 }
 
+const RIDERS_POOL = [
+  { name: 'Rohan Kumar', rating: '4.9', bikeNo: 'JH 01 EQ 4821' },
+  { name: 'Amit Verma', rating: '4.8', bikeNo: 'JH 01 DR 1904' },
+  { name: 'Vikash Mahto', rating: '4.9', bikeNo: 'JH 01 FV 7732' },
+  { name: 'Sandeep Oraon', rating: '4.8', bikeNo: 'JH 01 CX 5160' },
+  { name: 'Deepak Singh', rating: '5.0', bikeNo: 'JH 01 GH 3398' },
+]
+
+function formatHHMM(date = new Date()) {
+  const h = String(date.getHours()).padStart(2, '0')
+  const m = String(date.getMinutes()).padStart(2, '0')
+  return `${h}:${m}`
+}
+
 function createInitialState() {
   const now = Date.now()
   const hostels = BASE_HOSTELS.map((h) => ({
@@ -82,12 +97,14 @@ function createInitialState() {
   }))
 
   return {
-    version: 1,
+    version: 2,
     createdAt: new Date(now).toISOString(),
     peakSurge: false,
     orderSeq: 941,
     hostels,
     orders: [],
+    students: [],
+    sessions: {},
   }
 }
 
@@ -106,7 +123,12 @@ function loadState() {
       const raw = fs.readFileSync(STORE_PATH, 'utf-8')
       const parsed = JSON.parse(raw)
       if (parsed && Array.isArray(parsed.hostels) && parsed.hostels.length === 13) {
-        return parsed
+        return {
+          ...parsed,
+          orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+          students: Array.isArray(parsed.students) ? parsed.students : [],
+          sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
+        }
       }
     }
   } catch (err) {
@@ -176,7 +198,139 @@ export function joinHostelSlot(hostelId, slotKey = 'late') {
   }
 }
 
-export function createOrder({ hostelId, slotKey = 'late', items = [], splitCount = 1, subtotal }) {
+export function loginStudent({ name, phone, hostel = 'H7', room = 'B-204' }) {
+  const cleanName = String(name || '').trim() || 'Campus Student'
+  const cleanPhone = String(phone || '').trim() || 'student@campus.edu'
+  const cleanHostel = getHostelById(hostel)?.id || 'H7'
+  const cleanRoom = String(room || '').trim() || 'B-204'
+
+  if (!Array.isArray(state.students)) state.students = []
+  if (!state.sessions || typeof state.sessions !== 'object') state.sessions = {}
+
+  let student = state.students.find(
+    (s) => s.phone.toLowerCase() === cleanPhone.toLowerCase()
+  )
+  const nowIso = new Date().toISOString()
+
+  if (student) {
+    student.name = cleanName
+    student.hostel = cleanHostel
+    student.room = cleanRoom
+    student.updatedAt = nowIso
+  } else {
+    student = {
+      id: `stu-${crypto.randomBytes(4).toString('hex')}`,
+      name: cleanName,
+      phone: cleanPhone,
+      hostel: cleanHostel,
+      room: cleanRoom,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }
+    state.students.push(student)
+  }
+
+  const token = `cd_${crypto.randomBytes(12).toString('hex')}`
+  state.sessions[token] = student.id
+  persistState()
+
+  return { token, user: student }
+}
+
+export function getStudentByToken(token) {
+  if (!token || !state.sessions) return null
+  const studentId = state.sessions[token]
+  if (!studentId || !Array.isArray(state.students)) return null
+  return state.students.find((s) => s.id === studentId) || null
+}
+
+export function logoutStudent(token) {
+  if (token && state.sessions && state.sessions[token]) {
+    delete state.sessions[token]
+    persistState()
+  }
+  return true
+}
+
+export function getAllOrders() {
+  return state.orders || []
+}
+
+const HOSTEL_DISTANCE_KM = {
+  H1: 2.8, H2: 2.9, H3: 3.1, H4: 3.2, H5: 3.0, H6: 3.1, H7: 3.3,
+  H8: 3.6, H9: 3.7, H10: 4.0, H11: 4.1, H12: 3.5, H13: 3.4,
+}
+
+export function calculateDeliveryPricing({ hostelId = 'H7', slotKey = 'late', ordersInBatch = 1, batchCap = 15, subtotal = 0, splitCount = 1 }) {
+  const distanceKm = HOSTEL_DISTANCE_KM[String(hostelId).toUpperCase()] ?? 3.3
+  const effectiveOrders = Math.max(1, Math.round(ordersInBatch))
+  const safeSubtotal = Math.max(0, Math.round(subtotal))
+  const safeSplit = Math.min(4, Math.max(1, Math.round(splitCount)))
+
+  const baseFare = 25
+  const distanceCharge = Math.round(distanceKm * 6)
+  const surgeFee = slotKey === 'midnight' || slotKey === 'dawn' ? 10 : 0
+  const soloDeliveryFee = baseFare + distanceCharge + surgeFee
+  const rawPooledFee = Math.round(soloDeliveryFee / effectiveOrders)
+
+  let finalDeliveryFee = soloDeliveryFee
+  let tierWaiver = 0
+  let tierLabel = 'Solo'
+
+  if (effectiveOrders >= 10) {
+    if (safeSubtotal >= 199) {
+      tierWaiver = rawPooledFee
+      finalDeliveryFee = 0
+      tierLabel = 'Zero-Fee Drop'
+    } else {
+      finalDeliveryFee = Math.min(rawPooledFee, 5)
+      tierWaiver = Math.max(0, rawPooledFee - finalDeliveryFee)
+      tierLabel = 'Super Batch'
+    }
+  } else if (effectiveOrders >= 5) {
+    finalDeliveryFee = Math.max(9, rawPooledFee - 2)
+    tierWaiver = Math.max(0, rawPooledFee - finalDeliveryFee)
+    tierLabel = 'Half Pool'
+  } else if (effectiveOrders >= 2) {
+    finalDeliveryFee = Math.max(12, rawPooledFee)
+    tierLabel = 'Pooling'
+  }
+
+  const poolDiscount = Math.max(0, soloDeliveryFee - rawPooledFee)
+  const totalDiscount = Math.max(0, soloDeliveryFee - finalDeliveryFee)
+  const discountPct = soloDeliveryFee > 0 ? Math.round((totalDiscount / soloDeliveryFee) * 100) : 0
+  const grandTotal = safeSubtotal + finalDeliveryFee
+
+  return {
+    distanceKm,
+    baseFare,
+    distanceCharge,
+    surgeFee,
+    soloDeliveryFee,
+    ordersInBatch: effectiveOrders,
+    batchCap,
+    rawPooledFee,
+    poolDiscount,
+    tierWaiver,
+    finalDeliveryFee,
+    totalDiscount,
+    discountPct,
+    tierLabel,
+    subtotal: safeSubtotal,
+    grandTotal,
+    splitCount: safeSplit,
+    perPersonShare: Math.ceil(grandTotal / safeSplit),
+  }
+}
+
+export function createOrder({
+  hostelId,
+  slotKey = 'late',
+  items = [],
+  splitCount = 1,
+  subtotal,
+  student = null,
+}) {
   const joinResult = joinHostelSlot(hostelId, slotKey)
   if (!joinResult) return null
 
@@ -189,6 +343,17 @@ export function createOrder({ hostelId, slotKey = 'late', items = [], splitCount
       ? subtotal
       : items.reduce((sum, entry) => sum + (Number(entry.price) || 0) * (Number(entry.qty) || 1), 0)
   const safeSplit = Math.min(4, Math.max(1, Number(splitCount) || 1))
+  const pricing = calculateDeliveryPricing({
+    hostelId: hostel.id,
+    slotKey: slot.key,
+    ordersInBatch: slot.joined,
+    batchCap: slot.capacity,
+    subtotal: computedSubtotal,
+    splitCount: safeSplit,
+  })
+  const pickedRider = RIDERS_POOL[state.orderSeq % RIDERS_POOL.length]
+  const nowDate = new Date()
+  const nowIso = nowDate.toISOString()
 
   const order = {
     code,
@@ -200,14 +365,34 @@ export function createOrder({ hostelId, slotKey = 'late', items = [], splitCount
     slotTime: slot.time,
     items,
     itemCount,
-    total: computedSubtotal,
-    splitCount: safeSplit,
-    perPersonShare: Math.ceil(computedSubtotal / safeSplit),
-    deliveryFee: 0,
+    subtotal: pricing.subtotal,
+    total: pricing.grandTotal,
+    splitCount: pricing.splitCount,
+    perPersonShare: pricing.perPersonShare,
+    deliveryFee: pricing.finalDeliveryFee,
+    savedFee: pricing.totalDiscount,
+    discountPct: pricing.discountPct,
+    pricing,
     stage: 0,
     stageLabel: 'Batch Locked',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    stageTimestamps: { 0: formatHHMM(nowDate) },
+    status: 'ACTIVE',
+    pickedUpAt: null,
+    student: student
+      ? {
+          name: String(student.name || 'Campus Student'),
+          phone: String(student.phone || ''),
+          hostel: String(student.hostel || hostel.id),
+          room: String(student.room || 'B-204'),
+        }
+      : null,
+    rider: {
+      ...pickedRider,
+      batchFill: slot.joined,
+      batchCap: slot.capacity,
+    },
+    createdAt: nowIso,
+    updatedAt: nowIso,
     overflowRiderSpawned,
   }
 
@@ -236,9 +421,41 @@ export function updateOrderStage(code, nextStage) {
         ? order.stage + 1
         : 0
 
+  if (!order.stageTimestamps || typeof order.stageTimestamps !== 'object') {
+    order.stageTimestamps = {}
+  }
+
+  const nowDate = new Date()
+  const nowStr = formatHHMM(nowDate)
+  for (let i = 0; i <= resolvedStage; i++) {
+    if (!order.stageTimestamps[i]) {
+      order.stageTimestamps[i] = nowStr
+    }
+  }
+  order.stageTimestamps[resolvedStage] = nowStr
+
   order.stage = resolvedStage
   order.stageLabel = resolvedStage === 3 ? `At ${order.hostelName} Gate` : stageLabels[resolvedStage]
-  order.updatedAt = new Date().toISOString()
+  order.updatedAt = nowDate.toISOString()
+
+  persistState()
+  return order
+}
+
+export function markOrderPickedUp(code) {
+  const order = state.orders.find((o) => o.code.toUpperCase() === String(code).toUpperCase())
+  if (!order) return null
+
+  const nowDate = new Date()
+  order.stage = 3
+  order.stageLabel = `At ${order.hostelName} Gate`
+  if (!order.stageTimestamps || typeof order.stageTimestamps !== 'object') {
+    order.stageTimestamps = {}
+  }
+  if (!order.stageTimestamps[3]) order.stageTimestamps[3] = formatHHMM(nowDate)
+  order.status = 'PICKED_UP'
+  order.pickedUpAt = nowDate.toISOString()
+  order.updatedAt = nowDate.toISOString()
 
   persistState()
   return order

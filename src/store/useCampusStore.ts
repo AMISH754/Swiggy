@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { StudentProfile } from '@/data/campusData'
 import {
   DEFAULT_BATCH_CONFIG,
   groupOrdersIntoBatches,
@@ -12,6 +13,23 @@ import {
   createSimulatedOrder,
 } from '@/engine/simulator'
 
+const AUTH_STORAGE_KEY = 'campusdrop_student_session_v1'
+
+function loadStoredSession(): { student: StudentProfile | null; authToken: string | null } {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed?.student && parsed?.authToken) {
+        return { student: parsed.student, authToken: parsed.authToken }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { student: null, authToken: null }
+}
+
 export type DemoTimeStage = 'open' | 'cutoff' | 'dispatch' | 'at_gate'
 
 interface CampusStoreState {
@@ -21,7 +39,10 @@ interface CampusStoreState {
   demoOpen: boolean
   surveyInsight: string
   activeNudge: string | null
+  student: StudentProfile | null
+  authToken: string | null
 
+  setStudentSession: (student: StudentProfile | null, authToken: string | null) => void
   setSimulatedMinutes: (min: number) => void
   jumpToTimeStage: (stage: DemoTimeStage, slotId: string) => void
   addOrdersToBatch: (count: number, gateId: string, slotId: string) => void
@@ -33,6 +54,8 @@ interface CampusStoreState {
   getBatches: () => BatchGroup[]
 }
 
+const initialSession = loadStoredSession()
+
 export const useCampusStore = create<CampusStoreState>((set, get) => ({
   simulatedMinutes: INITIAL_SIMULATED_MINUTES,
   orders: createSeededOrders(),
@@ -40,6 +63,21 @@ export const useCampusStore = create<CampusStoreState>((set, get) => ({
   demoOpen: false,
   surveyInsight: '62% of students wait 15+ min at the hostel gate',
   activeNudge: null,
+  student: initialSession.student,
+  authToken: initialSession.authToken,
+
+  setStudentSession: (student, authToken) => {
+    try {
+      if (student && authToken) {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ student, authToken }))
+      } else {
+        localStorage.removeItem(AUTH_STORAGE_KEY)
+      }
+    } catch {
+      // ignore storage errors
+    }
+    set({ student, authToken })
+  },
 
   setSimulatedMinutes: (min) => set({ simulatedMinutes: min }),
 

@@ -1,15 +1,17 @@
 import React, { useState } from 'react'
-import { Check, Copy, Minus, Plus, Users, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Copy, Minus, Plus, Users, X } from 'lucide-react'
 import type { BatchSlot, CartEntry, Hostel, MenuItem, TabId } from '@/data/campusData'
+import type { DeliveryPricingBreakdown } from '@/engine/pricing'
 
 interface CartDrawerProps {
   open: boolean
   currentHostel: Hostel
   currentSlot: BatchSlot
+  addressId?: string | null
+  mcpMode?: 'LIVE' | 'SIMULATED_FALLBACK'
   cartEntries: CartEntry[]
-  subtotal: number
+  pricing: DeliveryPricingBreakdown
   splitCount: number
-  perPersonShare: number
   onClose: () => void
   onUpdateQty: (item: MenuItem, delta: number) => void
   onChangeSplit: (count: number) => void
@@ -21,10 +23,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   open,
   currentHostel,
   currentSlot,
+  addressId,
+  mcpMode = 'SIMULATED_FALLBACK',
   cartEntries,
-  subtotal,
+  pricing,
   splitCount,
-  perPersonShare,
   onClose,
   onUpdateQty,
   onChangeSplit,
@@ -32,11 +35,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onSwitchTab,
 }) => {
   const [copiedSplit, setCopiedSplit] = useState(false)
+  const [showMath, setShowMath] = useState(true)
 
   if (!open) return null
 
+  const poolProgressPct = Math.min(100, Math.round((pricing.ordersInBatch / 10) * 100))
+
   const handleCopySplit = async () => {
-    const summary = `CampusDrop ${currentHostel.id} ${currentSlot.time} · ₹${perPersonShare}/person · ₹0 Delivery Fee`
+    const feeText =
+      pricing.finalDeliveryFee === 0
+        ? '₹0 Delivery Fee'
+        : `₹${pricing.finalDeliveryFee} Delivery (-${pricing.discountPct}%)`
+    const summary = `CampusDrop ${currentHostel.id} ${currentSlot.time} · ₹${pricing.perPersonShare}/person (${splitCount} split) · ${feeText}`
     try {
       await navigator.clipboard.writeText(summary)
     } catch {
@@ -57,15 +67,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         className="absolute inset-0 bg-black/75 backdrop-blur-sm"
         onClick={onClose}
       />
-      <aside className="relative w-full max-w-md bg-[#060608]/95 backdrop-blur-xl border-l border-white/[0.08] h-full flex flex-col justify-between p-8 sm:p-10 overflow-y-auto">
-        <div className="space-y-8">
+      <aside className="relative w-full max-w-md bg-[#060608]/95 backdrop-blur-xl border-l border-white/[0.08] h-full flex flex-col justify-between p-7 sm:p-9 overflow-y-auto">
+        <div className="space-y-7">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-serif-editorial text-3xl text-[#F5F5F0]">
                 Batch Cart
               </h3>
               <p className="font-mono-data text-xs text-[#C6F432] mt-1">
-                {currentHostel.name} · {currentSlot.time}
+                {currentHostel.name} · {currentSlot.time} · {pricing.distanceKm} km
+              </p>
+              <p className="font-mono-data text-[10px] text-[#7A7E87] mt-0.5">
+                {mcpMode === 'LIVE' ? 'LIVE' : 'SIMULATED'} ·{' '}
+                {addressId || `addr-${currentHostel.id.toLowerCase()}`}
               </p>
             </div>
             <button
@@ -95,17 +109,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           ) : (
             <div className="divide-y divide-white/[0.07]">
               {cartEntries.map((item) => (
-                <div key={item.id} className="py-5 flex items-center justify-between gap-4">
-                  <div>
-                    <p className="font-serif-editorial text-xl text-[#F5F5F0]">
+                <div key={item.id} className="py-4 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="font-serif-editorial text-xl text-[#F5F5F0] truncate">
                       {item.name}
                     </p>
-                    <p className="font-mono-data text-xs text-[#7A7E87] mt-1">
+                    <p className="font-mono-data text-xs text-[#7A7E87] mt-0.5">
                       ₹{item.price * item.qty}
                     </p>
                   </div>
 
-                  <div className="inline-flex items-center gap-3 px-2.5 py-1 rounded-full bg-[#0C0D10] border border-white/[0.08]">
+                  <div className="inline-flex items-center gap-3 px-2.5 py-1 rounded-full bg-[#0C0D10] border border-white/[0.08] shrink-0">
                     <button
                       onClick={() => onUpdateQty(item, -1)}
                       className="text-[#7A7E87] hover:text-[#F5F5F0]"
@@ -127,16 +141,49 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
           )}
 
+          {/* Live Pool Discount Tier Progress */}
+          {cartEntries.length > 0 && (
+            <div className="rounded-2xl bg-[#0C0D10] border border-white/[0.08] p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-data text-[10px] uppercase tracking-widest text-[#C6F432]">
+                  {pricing.tierLabel} · {pricing.ordersInBatch} orders in pool
+                </span>
+                <span className="font-mono-data text-[10px] px-2 py-0.5 rounded-full bg-[#C6F432]/15 text-[#C6F432]">
+                  -{pricing.discountPct}% Fee
+                </span>
+              </div>
+
+              <div className="h-1.5 w-full bg-white/[0.07] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#C6F432] rounded-full transition-all duration-500"
+                  style={{ width: `${poolProgressPct}%` }}
+                />
+              </div>
+
+              <div className="flex justify-between font-mono-data text-[9px] text-[#7A7E87]">
+                <span>1 Solo (₹{pricing.soloDeliveryFee})</span>
+                <span>5 Half Pool</span>
+                <span className={pricing.ordersInBatch >= 10 ? 'text-[#C6F432]' : ''}>
+                  10+ FREE
+                </span>
+              </div>
+
+              <p className="font-mono-data text-[11px] text-[#F5F5F0]/85">
+                {pricing.nextTierHint}
+              </p>
+            </div>
+          )}
+
           {/* Roommate Split Calculator */}
           {cartEntries.length > 0 && (
-            <div className="rounded-2xl bg-[#0C0D10] border border-white/[0.08] p-6 space-y-4">
+            <div className="rounded-2xl bg-[#0C0D10] border border-white/[0.08] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs text-[#F5F5F0]">
                   <Users className="w-4 h-4 text-[#C6F432]" strokeWidth={1.5} />
                   <span>Roommate Split</span>
                 </div>
                 <span className="font-serif-editorial text-2xl text-[#C6F432]">
-                  ₹{perPersonShare}{' '}
+                  ₹{pricing.perPersonShare}{' '}
                   <span className="text-xs font-mono-data text-[#7A7E87]">/ each</span>
                 </span>
               </div>
@@ -178,24 +225,81 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           )}
         </div>
 
+        {/* Transparent Delivery Cost Calculation & Totals */}
         {cartEntries.length > 0 && (
-          <div className="pt-8 mt-8 border-t border-white/[0.08] space-y-6">
-            <div className="space-y-3 text-sm">
+          <div className="pt-6 mt-7 border-t border-white/[0.08] space-y-5">
+            <button
+              type="button"
+              onClick={() => setShowMath((p) => !p)}
+              className="w-full flex items-center justify-between font-mono-data text-[10px] uppercase tracking-[0.18em] text-[#7A7E87] hover:text-[#C6F432] transition-colors"
+            >
+              <span>How delivery fee is calculated</span>
+              {showMath ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+
+            {showMath && (
+              <div className="rounded-xl bg-[#0C0D10] border border-white/[0.06] p-4 space-y-2 font-mono-data text-[11px]">
+                <div className="flex justify-between text-[#7A7E87]">
+                  <span>Base Fare</span>
+                  <span className="text-[#F5F5F0]">₹{pricing.baseFare}</span>
+                </div>
+                <div className="flex justify-between text-[#7A7E87]">
+                  <span>Distance ({pricing.distanceKm} km × ₹6)</span>
+                  <span className="text-[#F5F5F0]">₹{pricing.distanceCharge}</span>
+                </div>
+                {pricing.surgeFee > 0 && (
+                  <div className="flex justify-between text-[#7A7E87]">
+                    <span>Late-night Slot Surge</span>
+                    <span className="text-[#F5F5F0]">+₹{pricing.surgeFee}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-1.5 border-t border-white/[0.06] text-[#7A7E87]">
+                  <span>Solo Swiggy Fee</span>
+                  <span className="line-through">₹{pricing.soloDeliveryFee}</span>
+                </div>
+                <div className="flex justify-between text-[#C6F432]">
+                  <span>Batch Split (÷ {pricing.ordersInBatch} orders)</span>
+                  <span>-₹{pricing.poolDiscount}</span>
+                </div>
+                {pricing.tierWaiver > 0 && (
+                  <div className="flex justify-between text-[#C6F432]">
+                    <span>{pricing.tierLabel} Bonus Waiver</span>
+                    <span>-₹{pricing.tierWaiver}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-2.5 text-sm">
               <div className="flex justify-between text-[#7A7E87]">
-                <span>Subtotal</span>
-                <span className="font-mono-data text-[#F5F5F0]">₹{subtotal}</span>
+                <span>Item Subtotal</span>
+                <span className="font-mono-data text-[#F5F5F0]">₹{pricing.subtotal}</span>
               </div>
               <div className="flex justify-between text-[#7A7E87]">
                 <span>Delivery Fee</span>
                 <div className="flex items-center gap-2 font-mono-data">
-                  <span className="line-through text-[#7A7E87]">₹45</span>
-                  <span className="text-[#C6F432]">₹0</span>
+                  {pricing.totalDiscount > 0 && (
+                    <span className="line-through text-[#7A7E87]">
+                      ₹{pricing.soloDeliveryFee}
+                    </span>
+                  )}
+                  <span className="text-[#C6F432]">
+                    {pricing.finalDeliveryFee === 0 ? '₹0 FREE' : `₹${pricing.finalDeliveryFee}`}
+                  </span>
                 </div>
               </div>
-              <div className="flex justify-between pt-3 border-t border-white/[0.08] text-base">
-                <span className="text-[#F5F5F0]">Total</span>
+              {pricing.totalDiscount > 0 && (
+                <div className="flex justify-between text-xs font-mono-data text-[#C6F432]">
+                  <span>You Save on Delivery</span>
+                  <span>
+                    ₹{pricing.totalDiscount} ({pricing.discountPct}% off)
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between pt-3 border-t border-white/[0.08] text-base items-baseline">
+                <span className="text-[#F5F5F0]">Total Payable</span>
                 <span className="font-serif-editorial text-3xl text-[#F5F5F0]">
-                  ₹{subtotal}
+                  ₹{pricing.grandTotal}
                 </span>
               </div>
             </div>
@@ -204,7 +308,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               onClick={onLockOrder}
               className="w-full py-4 rounded-full bg-[#C6F432] text-[#060608] text-sm font-medium tracking-wide hover:brightness-105 transition-all"
             >
-              Join {currentHostel.name} Batch
+              Join {currentHostel.name} Batch · ₹{pricing.grandTotal}
             </button>
           </div>
         )}
