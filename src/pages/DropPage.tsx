@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { ArrowRight, Clock, Layers, Zap } from 'lucide-react'
 import {
+  BIT_MESRA,
   HERO_PHRASES,
   MARQUEE_ITEMS,
   formatCountdown,
@@ -81,7 +82,7 @@ export const DropPage: React.FC<DropPageProps> = ({
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#C6F432]" />
               <span className="font-mono-data text-[11px] uppercase tracking-[0.18em] text-[#7A7E87]">
-                Swiggy Campus · Hostels 1 – 13
+                BIT Mesra, Ranchi · Hostels 1 – 13 · 835215
               </span>
             </div>
 
@@ -109,7 +110,7 @@ export const DropPage: React.FC<DropPageProps> = ({
               className="animate-meteor-land max-w-md text-sm sm:text-base font-light text-[#7A7E87] leading-relaxed"
               style={{ animationDelay: '380ms' }}
             >
-              Pooled hostel gate deliveries powered by Swiggy MCP. Zero delivery fee, zero gate chaos.
+              Pooled deliveries across BIT Mesra canteens, Mesra Chowk &amp; Booty More via Swiggy Food, Instamart &amp; Dineout MCP.
             </p>
 
             <div
@@ -205,8 +206,10 @@ export const DropPage: React.FC<DropPageProps> = ({
             >
               <Layers className="w-4 h-4 text-[#C6F432]" strokeWidth={1.5} />
               <div>
-                <p className="font-mono-data text-xs text-[#F5F5F0]">13 Hostels Active</p>
-                <p className="font-mono-data text-[10px] text-[#7A7E87]">MCP Synced · 38ms</p>
+                <p className="font-mono-data text-xs text-[#F5F5F0]">BIT Mesra · 13 Hostels</p>
+                <p className="font-mono-data text-[10px] text-[#7A7E87]">
+                  {BIT_MESRA.lat.toFixed(4)}°N, {BIT_MESRA.lng.toFixed(4)}°E
+                </p>
               </div>
             </div>
           </div>
@@ -235,16 +238,17 @@ export const DropPage: React.FC<DropPageProps> = ({
         <ScrollReveal>
           <section ref={hostelSectionRef} className="space-y-10">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="space-y-2">
-                <p className="font-mono-data text-[11px] uppercase tracking-[0.2em] text-[#C6F432]">
-                  01 · Drop Zone
-                </p>
-                <h2 className="font-serif-editorial text-4xl sm:text-5xl font-normal text-[#F5F5F0]">
-                  Select Hostel <span className="italic text-[#7A7E87]">1 – 13</span>
-                </h2>
-              </div>
+                <div className="space-y-2">
+                  <p className="font-mono-data text-[11px] uppercase tracking-[0.2em] text-[#C6F432]">
+                    01 · Drop Zone · BIT Mesra (835215)
+                  </p>
+                  <h2 className="font-serif-editorial text-4xl sm:text-5xl font-normal text-[#F5F5F0]">
+                    Select Hostel <span className="italic text-[#7A7E87]">1 – 13</span>
+                  </h2>
+                </div>
               <p className="font-mono-data text-xs text-[#7A7E87]">
-                Active: <span className="text-[#F5F5F0]">{currentHostel.name}</span> · {currentHostel.wing}
+                Active: <span className="text-[#F5F5F0]">{currentHostel.name}</span>
+                {currentHostel.type ? ` (${currentHostel.type})` : ''} · {currentHostel.wing}
               </p>
             </div>
 
@@ -274,7 +278,9 @@ export const DropPage: React.FC<DropPageProps> = ({
                         </span>
                       </div>
 
-                      <p className="text-[11px] text-[#7A7E87] truncate">{hostel.wing}</p>
+                      <p className="text-[11px] text-[#7A7E87] truncate">
+                        {hostel.type ? `${hostel.type} · ` : ''}{hostel.wing}
+                      </p>
 
                       <div className="h-[2px] w-full bg-white/[0.08] rounded-full overflow-hidden">
                         <div

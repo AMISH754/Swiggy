@@ -9,11 +9,12 @@ export const GeometricQR: React.FC<GeometricQRProps> = ({ value }) => {
   const payload =
     value ||
     JSON.stringify({
-      batch: 'CD-H7-942',
+      batch: 'CD-BIT-H7-942',
+      campus: 'BIT Mesra, Ranchi',
       hostel: 'H7',
       slot: '10:30 PM',
       items: 2,
-      total: 404,
+      total: 324,
     })
 
   return (

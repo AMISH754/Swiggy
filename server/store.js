@@ -6,32 +6,168 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DATA_DIR = path.join(__dirname, 'data')
 const STORE_PATH = path.join(DATA_DIR, 'store.json')
 
+export const CAMPUS_META = {
+  name: 'Birla Institute of Technology, Mesra',
+  shortName: 'BIT Mesra',
+  city: 'Ranchi',
+  state: 'Jharkhand',
+  pincode: '835215',
+  country: 'India',
+  lat: 23.41667,
+  lng: 85.44028,
+  corridor: 'BIT Mesra · Mesra Chowk · Booty More · Neori',
+  expansionNote: 'Hostel 14 (Reshma Patel Girls\' Hostel) ready for Phase 2 expansion',
+}
+
 const BASE_HOSTELS = [
-  { id: 'H1', num: 1, name: 'Hostel 1', wing: 'North Gate · Main Lawn', fill: 12, cap: 15, riders: 2, offsetSec: 480, density: 82 },
-  { id: 'H2', num: 2, name: 'Hostel 2', wing: 'North Gate · Archway', fill: 14, cap: 15, riders: 2, offsetSec: 390, density: 94 },
-  { id: 'H3', num: 3, name: 'Hostel 3', wing: 'Central Quad · East', fill: 11, cap: 15, riders: 1, offsetSec: 610, density: 74 },
-  { id: 'H4', num: 4, name: 'Hostel 4', wing: 'Central Quad · West', fill: 13, cap: 15, riders: 2, offsetSec: 520, density: 88 },
-  { id: 'H5', num: 5, name: 'Hostel 5', wing: 'Library Plaza · Drop A', fill: 15, cap: 15, riders: 3, offsetSec: 290, density: 98 },
-  { id: 'H6', num: 6, name: 'Hostel 6', wing: 'Library Plaza · Drop B', fill: 9, cap: 15, riders: 1, offsetSec: 740, density: 62 },
-  { id: 'H7', num: 7, name: 'Hostel 7', wing: 'Sports Complex · Gate', fill: 13, cap: 15, riders: 2, offsetSec: 440, density: 86 },
-  { id: 'H8', num: 8, name: 'Hostel 8', wing: 'South Wing · Block A', fill: 10, cap: 15, riders: 1, offsetSec: 660, density: 69 },
-  { id: 'H9', num: 9, name: 'Hostel 9', wing: 'South Wing · Block B', fill: 12, cap: 15, riders: 2, offsetSec: 510, density: 79 },
-  { id: 'H10', num: 10, name: 'Hostel 10', wing: 'Lakeview · East Gate', fill: 14, cap: 15, riders: 2, offsetSec: 350, density: 92 },
-  { id: 'H11', num: 11, name: 'Hostel 11', wing: 'Lakeview · West Gate', fill: 8, cap: 15, riders: 1, offsetSec: 790, density: 56 },
-  { id: 'H12', num: 12, name: 'Hostel 12', wing: 'PG Annexe · Courtyard', fill: 11, cap: 15, riders: 2, offsetSec: 580, density: 76 },
-  { id: 'H13', num: 13, name: 'Hostel 13', wing: 'New Tower · Main Porch', fill: 13, cap: 15, riders: 2, offsetSec: 410, density: 89 },
+  { id: 'H1', num: 1, name: 'Hostel 1', type: "Boys'", wing: 'Older Quad · Core Academic', fill: 12, cap: 15, riders: 2, offsetSec: 480, density: 82 },
+  { id: 'H2', num: 2, name: 'Hostel 2', type: "Boys'", wing: 'Architecture Rd · Core Zone', fill: 14, cap: 15, riders: 2, offsetSec: 390, density: 94 },
+  { id: 'H3', num: 3, name: 'Hostel 3', type: "Boys'", wing: 'Main Academic Cluster', fill: 11, cap: 15, riders: 1, offsetSec: 610, density: 74 },
+  { id: 'H4', num: 4, name: 'Hostel 4', type: "Boys'", wing: 'Sports Fields · Canteen Rd', fill: 13, cap: 15, riders: 2, offsetSec: 520, density: 88 },
+  { id: 'H5', num: 5, name: 'Hostel 5', type: "Boys' / PG", wing: 'Mid-Campus · Athletic Field', fill: 15, cap: 15, riders: 3, offsetSec: 290, density: 98 },
+  { id: 'H6', num: 6, name: 'Hostel 6', type: "Boys'", wing: 'Workshops & Labs Wing', fill: 9, cap: 15, riders: 1, offsetSec: 740, density: 62 },
+  { id: 'H7', num: 7, name: 'Hostel 7', type: "Boys' / PG", wing: 'Student Corridor · Dispensary', fill: 13, cap: 15, riders: 2, offsetSec: 440, density: 86 },
+  { id: 'H8', num: 8, name: 'Hostel 8', type: "Girls'", wing: 'Girls\' Cluster · Co-op Store', fill: 12, cap: 15, riders: 2, offsetSec: 620, density: 80 },
+  { id: 'H9', num: 9, name: 'Hostel 9', type: "Girls'", wing: 'Girls\' Cluster · Library Path', fill: 11, cap: 15, riders: 2, offsetSec: 510, density: 76 },
+  { id: 'H10', num: 10, name: 'Hostel 10', type: "Boys'", wing: 'Outer Grid · East Field', fill: 14, cap: 15, riders: 2, offsetSec: 350, density: 92 },
+  { id: 'H11', num: 11, name: 'Hostel 11', type: "Boys'", wing: 'Periphery Rd · Sub-Station', fill: 8, cap: 15, riders: 1, offsetSec: 790, density: 56 },
+  { id: 'H12', num: 12, name: 'Hostel 12', type: 'Student Block', wing: 'North-East Residential Pocket', fill: 11, cap: 15, riders: 2, offsetSec: 580, density: 76 },
+  { id: 'H13', num: 13, name: 'Hostel 13', type: "Boys'", wing: 'Lecture Hall · CSE Wing', fill: 13, cap: 15, riders: 2, offsetSec: 410, density: 89 },
 ]
 
 export const MENU_CATALOG = [
-  { id: 'm1', name: 'Hyderabadi Dum Biryani', restaurant: 'BEHROUZ BIRYANI', category: 'Meals', price: 249, tag: 'Bestseller' },
-  { id: 'm2', name: 'Chargrilled Chicken Shawarma', restaurant: 'AL-BAKE CAMPUS', category: 'Quick Bites', price: 159, tag: 'Hot Drop' },
-  { id: 'm3', name: 'Smoked Butter Chicken Bowl', restaurant: 'THE BOWL COMPANY', category: 'Meals', price: 219, tag: 'Chef Pick' },
-  { id: 'm4', name: 'Loaded Tandoori Momos', restaurant: 'WOW! MOMO', category: 'Quick Bites', price: 149, tag: '8 Pcs' },
-  { id: 'm5', name: 'Double Paneer Tikka Roll', restaurant: 'FAASOS SIGNATURE', category: 'Quick Bites', price: 169, tag: 'High Protein' },
-  { id: 'm6', name: 'Chilli Garlic Maggi Bowl', restaurant: 'NIGHT CANTEEN CO.', category: 'Meals', price: 119, tag: '2 AM Classic' },
-  { id: 'm7', name: 'Vietnamese Iced Cold Coffee', restaurant: 'BLUE TOKAI', category: 'Drinks', price: 155, tag: 'Strong Brew' },
-  { id: 'm8', name: 'Belgian Dark Chocolate Shake', restaurant: 'KEVENTERS', category: 'Drinks', price: 165, tag: 'Chilled' },
+  // On Campus — BIT Mesra
+  { id: 'm1', name: 'Chilli Garlic Maggi & Cutting Chai', restaurant: 'IC ARENA · INNER CANTEEN', category: 'Meals', zone: 'On Campus', distanceKm: 0.2, price: 95, tag: 'Campus Classic', source: 'food' },
+  { id: 'm2', name: 'Double Egg Roll & Veg Chowmein', restaurant: 'SHARMA JI CANTEEN', category: 'Quick Bites', zone: 'On Campus', distanceKm: 0.3, price: 120, tag: 'BIT Favourite', source: 'food' },
+  { id: 'm3', name: 'Masala Dosa & Filter Coffee', restaurant: 'OUTER CANTEEN', category: 'Quick Bites', zone: 'On Campus', distanceKm: 0.3, price: 110, tag: 'Fresh Crisp', source: 'food' },
+  { id: 'm4', name: 'Classic Iced Frappe', restaurant: 'NESCAFÉ BIT MESRA', category: 'Drinks', zone: 'On Campus', distanceKm: 0.2, price: 115, tag: 'Study Fuel', source: 'food' },
+  { id: 'm5', name: 'Bread Omelette & Masala Chai', restaurant: 'NIGHT CANTEEN BIT', category: 'Quick Bites', zone: 'On Campus', distanceKm: 0.4, price: 99, tag: '2 AM Open', source: 'food' },
+  { id: 'm6', name: 'Kadhai Paneer & Butter Naan', restaurant: 'APNI RASOI CAMPUS', category: 'Meals', zone: 'On Campus', distanceKm: 0.5, price: 199, tag: 'Veg Combo', source: 'food' },
+
+  // Mesra / BIT More (0.8 - 2.5 km)
+  { id: 'm7', name: 'Kolkata Chicken Dum Biryani', restaurant: 'AMAL KOLKATA ROYAL BIRYANI', category: 'Meals', zone: 'Mesra / BIT More', distanceKm: 1.8, price: 229, tag: 'Bestseller', source: 'food' },
+  { id: 'm8', name: 'Paneer Tikka Roll & Momos Platter', restaurant: 'ATTITUDE CAFE & RESTRO NXT', category: 'Quick Bites', zone: 'Mesra / BIT More', distanceKm: 1.1, price: 169, tag: 'Student Hangout', source: 'food' },
+  { id: 'm9', name: 'Schezwan Chicken Fried Rice', restaurant: 'MESRA FOOD CORNER', category: 'Meals', zone: 'Mesra / BIT More', distanceKm: 1.4, price: 159, tag: 'Fast Prep', source: 'food' },
+  { id: 'm10', name: 'Galouti Kebab Roll', restaurant: 'KABAB E BIRYANI', category: 'Quick Bites', zone: 'Mesra / BIT More', distanceKm: 1.9, price: 179, tag: 'Chef Pick', source: 'food' },
+  { id: 'm11', name: 'Malai Soya Chaap Wrap', restaurant: 'DESI CHAAP DI HATTI', category: 'Quick Bites', zone: 'Mesra / BIT More', distanceKm: 1.7, price: 165, tag: 'High Protein', source: 'food' },
+  { id: 'm12', name: 'Chilli Paneer Noodles Bowl', restaurant: 'WOK REPUBLIC MESRA', category: 'Meals', zone: 'Mesra / BIT More', distanceKm: 2.1, price: 189, tag: 'Wok Tossed', source: 'food' },
+  { id: 'm13', name: 'Farmhouse Margherita Pizza (8")', restaurant: 'ITALIAN PIZZA HUB', category: 'Meals', zone: 'Mesra / BIT More', distanceKm: 2.0, price: 219, tag: 'Roommate Split', source: 'food' },
+  { id: 'm14', name: 'Samosa Chaat & Special Rabri', restaurant: 'DEV MISTHAN MESRA', category: 'Quick Bites', zone: 'Mesra / BIT More', distanceKm: 1.5, price: 109, tag: 'Pure Veg', source: 'food' },
+  { id: 'm15', name: 'Jharkhand Special Veg Thali', restaurant: 'JOHAR RESTAURANT', category: 'Meals', zone: 'Mesra / BIT More', distanceKm: 1.3, price: 185, tag: 'Local Hit', source: 'food' },
+  { id: 'm16', name: 'Dal Makhani & Tandoori Roti Set', restaurant: 'KHALSA PUNJABI HOTEL', category: 'Meals', zone: 'Mesra / BIT More', distanceKm: 2.2, price: 175, tag: 'Dhaba Classic', source: 'food' },
+
+  // Booty More & Neori Corridor (4.0 - 7.5 km, Swiggy Live)
+  { id: 'm17', name: 'Hyderabadi Chicken Dum Handi', restaurant: 'BIRYANI BY KILO · BOOTY MORE', category: 'Meals', zone: 'Booty More', distanceKm: 6.4, price: 289, tag: 'Matka Dum', source: 'food' },
+  { id: 'm18', name: 'Murgh Tikka Biryani', restaurant: 'BIRYANI 360 · BOOTY MORE', category: 'Meals', zone: 'Booty More', distanceKm: 5.8, price: 239, tag: 'Hot Drop', source: 'food' },
+  { id: 'm19', name: 'Loaded Tandoori Chicken Momos', restaurant: 'WOW! MOMO · BOOTY MORE', category: 'Quick Bites', zone: 'Booty More', distanceKm: 6.0, price: 159, tag: '8 Pcs', source: 'food' },
+  { id: 'm20', name: 'Peri-Peri Crispy Burger & Fries', restaurant: 'ONE BITE · BOOTY MORE', category: 'Quick Bites', zone: 'Booty More', distanceKm: 5.9, price: 165, tag: 'Cafe Combo', source: 'food' },
+  { id: 'm21', name: 'Choco Hazelnut Thick Shake', restaurant: 'TASTE RIDE CAFE & RESTRO', category: 'Drinks', zone: 'Booty More', distanceKm: 6.1, price: 149, tag: 'Chilled', source: 'food' },
+  { id: 'm22', name: 'Smoked Butter Chicken Bowl', restaurant: 'JUNGLI RESTAURANT · BOOTI', category: 'Meals', zone: 'Booty More', distanceKm: 5.6, price: 249, tag: 'Signature', source: 'food' },
+  { id: 'm23', name: 'Cold Coffee & Club Sandwich', restaurant: 'ONE BITE · NEORI', category: 'Drinks', zone: 'Neori', distanceKm: 4.3, price: 155, tag: 'Ring Rd Drop', source: 'food' },
+
+  // Swiggy Instamart Essentials (via mcp.swiggy.com/im)
+  { id: 'im1', name: 'Maggi 2-Min Masala (4 Pack)', restaurant: 'SWIGGY INSTAMART · MESRA POD', category: 'Instamart', zone: 'Mesra / BIT More', distanceKm: 2.4, price: 60, tag: '10-Min IM', source: 'im' },
+  { id: 'im2', name: 'Red Bull Energy Drink (250 ml)', restaurant: 'SWIGGY INSTAMART · MESRA POD', category: 'Instamart', zone: 'Mesra / BIT More', distanceKm: 2.4, price: 125, tag: 'All-Nighter', source: 'im' },
+  { id: 'im3', name: 'Nescafé Chilled Latte Can (180 ml)', restaurant: 'SWIGGY INSTAMART · MESRA POD', category: 'Instamart', zone: 'Mesra / BIT More', distanceKm: 2.4, price: 45, tag: 'Instant Fix', source: 'im' },
+  { id: 'im4', name: 'Lays Classic + Diet Coke Duo', restaurant: 'SWIGGY INSTAMART · MESRA POD', category: 'Instamart', zone: 'Mesra / BIT More', distanceKm: 2.4, price: 85, tag: 'Exam Pack', source: 'im' },
+  { id: 'im5', name: 'Spiral Notebook & Gel Pen Kit', restaurant: 'SWIGGY INSTAMART · MESRA POD', category: 'Instamart', zone: 'Mesra / BIT More', distanceKm: 2.4, price: 90, tag: 'Essentials', source: 'im' },
 ]
+
+export const DINEOUT_CATALOG = [
+  {
+    id: 'do1',
+    name: 'Attitude Cafe & Restaurant Nxt',
+    area: 'BIT Railway Station · Hombai, Mesra',
+    distanceKm: 1.1,
+    cuisine: 'North Indian · Chinese · Cafe',
+    avgCostForTwo: 450,
+    rating: 4.3,
+    deal: '15% off with Swiggy Dineout',
+    slots: ['7:00 PM', '8:30 PM', '9:45 PM'],
+  },
+  {
+    id: 'do2',
+    name: 'Jungli Restaurant',
+    area: 'Jumar Pul · H.B. Road, Booti',
+    distanceKm: 5.6,
+    cuisine: 'Mughlai · North Indian · Open-Air',
+    avgCostForTwo: 700,
+    rating: 4.4,
+    deal: 'Flat ₹150 off above ₹799',
+    slots: ['7:30 PM', '8:45 PM', '9:30 PM'],
+  },
+  {
+    id: 'do3',
+    name: 'Hari Ratan Restaurant',
+    area: 'Choudhary Petrol Pump · Booty Rd',
+    distanceKm: 5.9,
+    cuisine: 'Multi-Cuisine · Family Dining',
+    avgCostForTwo: 650,
+    rating: 4.2,
+    deal: '20% off pre-booked tables',
+    slots: ['6:45 PM', '8:00 PM', '9:15 PM'],
+  },
+  {
+    id: 'do4',
+    name: 'Wooden Spoon Restaurant',
+    area: 'Vidyalaya Marg · Booty Rd',
+    distanceKm: 6.2,
+    cuisine: 'Continental · Chinese · Sizzlers',
+    avgCostForTwo: 800,
+    rating: 4.3,
+    deal: '10% off + free mocktail',
+    slots: ['7:15 PM', '8:30 PM', '9:30 PM'],
+  },
+  {
+    id: 'do5',
+    name: 'Hotel Ashoka',
+    area: 'Shivaji Chowk · Booty More',
+    distanceKm: 6.0,
+    cuisine: 'Indian · Tandoor · Thali',
+    avgCostForTwo: 600,
+    rating: 4.1,
+    deal: 'Up to 25% off dinner bill',
+    slots: ['7:00 PM', '8:15 PM', '9:30 PM'],
+  },
+]
+
+export function getRestaurantsSummary(zone = 'All', query = '') {
+  const q = String(query || '').trim().toLowerCase()
+  const normZone = String(zone || 'All').toLowerCase()
+  const byRestaurant = new Map()
+
+  for (const item of MENU_CATALOG) {
+    if (normZone !== 'all' && item.zone.toLowerCase() !== normZone) continue
+    if (
+      q &&
+      !item.restaurant.toLowerCase().includes(q) &&
+      !item.name.toLowerCase().includes(q) &&
+      !item.zone.toLowerCase().includes(q)
+    ) {
+      continue
+    }
+    if (!byRestaurant.has(item.restaurant)) {
+      byRestaurant.set(item.restaurant, {
+        name: item.restaurant,
+        zone: item.zone,
+        distanceKm: item.distanceKm,
+        source: item.source,
+        categories: [item.category],
+        itemCount: 1,
+        startingPrice: item.price,
+      })
+    } else {
+      const entry = byRestaurant.get(item.restaurant)
+      entry.itemCount += 1
+      entry.startingPrice = Math.min(entry.startingPrice, item.price)
+      if (!entry.categories.includes(item.category)) {
+        entry.categories.push(item.category)
+      }
+    }
+  }
+
+  return Array.from(byRestaurant.values()).sort((a, b) => a.distanceKm - b.distanceKm)
+}
 
 export function buildSlotsForHostel(hostel, baseTimeMs = Date.now()) {
   return [
@@ -82,7 +218,8 @@ function createInitialState() {
   }))
 
   return {
-    version: 1,
+    version: 2,
+    campus: CAMPUS_META.shortName,
     createdAt: new Date(now).toISOString(),
     peakSurge: false,
     orderSeq: 941,
@@ -105,12 +242,17 @@ function loadState() {
     if (fs.existsSync(STORE_PATH)) {
       const raw = fs.readFileSync(STORE_PATH, 'utf-8')
       const parsed = JSON.parse(raw)
-      if (parsed && Array.isArray(parsed.hostels) && parsed.hostels.length === 13) {
+      if (
+        parsed &&
+        parsed.version === 2 &&
+        Array.isArray(parsed.hostels) &&
+        parsed.hostels.length === 13
+      ) {
         return parsed
       }
     }
   } catch (err) {
-    console.warn('[store] Could not read store.json, initializing fresh state:', err.message)
+    console.warn('[store] Could not read store.json, initializing fresh BIT Mesra state:', err.message)
   }
   const fresh = createInitialState()
   persistState(fresh)
@@ -149,7 +291,6 @@ export function joinHostelSlot(hostelId, slotKey = 'late') {
   let overflowRiderSpawned = false
 
   if (slot.joined > slot.capacity) {
-    // Auto-spawn overflow rider when batch fills past capacity
     hostel.riders += 1
     hostel.cap += 5
     hostel.slots.forEach((s) => {
@@ -182,7 +323,7 @@ export function createOrder({ hostelId, slotKey = 'late', items = [], splitCount
 
   const { hostel, slot, overflowRiderSpawned } = joinResult
   state.orderSeq += 1
-  const code = `CD-${hostel.id}-${state.orderSeq}`
+  const code = `CD-BIT-${hostel.id}-${state.orderSeq}`
   const itemCount = items.reduce((sum, entry) => sum + (Number(entry.qty) || 1), 0)
   const computedSubtotal =
     typeof subtotal === 'number'
@@ -192,6 +333,7 @@ export function createOrder({ hostelId, slotKey = 'late', items = [], splitCount
 
   const order = {
     code,
+    campus: CAMPUS_META.shortName,
     hostelId: hostel.id,
     hostelName: hostel.name,
     hostelWing: hostel.wing,
@@ -237,7 +379,7 @@ export function updateOrderStage(code, nextStage) {
         : 0
 
   order.stage = resolvedStage
-  order.stageLabel = resolvedStage === 3 ? `At ${order.hostelName} Gate` : stageLabels[resolvedStage]
+  order.stageLabel = resolvedStage === 3 ? `At BIT ${order.hostelName} Gate` : stageLabels[resolvedStage]
   order.updatedAt = new Date().toISOString()
 
   persistState()
@@ -274,6 +416,7 @@ export function computeOpsMetrics() {
   const riderEarningsLiftPct = Math.min(55, Math.max(20, Math.round((avgBatchSize / 11.4) * 31)))
 
   return {
+    campus: CAMPUS_META.shortName,
     peakSurge: surge,
     deliveryCostReductionPct,
     avgBatchSize,

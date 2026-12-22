@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { Check, Copy, Minus, Plus, Users, X } from 'lucide-react'
 import type { BatchSlot, CartEntry, Hostel, MenuItem, TabId } from '@/data/campusData'
+import { getStudentFirstName, type StudentUser } from '@/data/studentAuth'
 
 interface CartDrawerProps {
   open: boolean
   currentHostel: Hostel
   currentSlot: BatchSlot
+  student?: StudentUser | null
   cartEntries: CartEntry[]
   subtotal: number
   splitCount: number
@@ -21,6 +23,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   open,
   currentHostel,
   currentSlot,
+  student,
   cartEntries,
   subtotal,
   splitCount,
@@ -36,7 +39,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   if (!open) return null
 
   const handleCopySplit = async () => {
-    const summary = `CampusDrop ${currentHostel.id} ${currentSlot.time} · ₹${perPersonShare}/person · ₹0 Delivery Fee`
+    const summary = `CampusDrop BIT Mesra ${currentHostel.id} ${currentSlot.time} · ₹${perPersonShare}/person · ₹0 Delivery Fee`
     try {
       await navigator.clipboard.writeText(summary)
     } catch {
@@ -66,6 +69,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </h3>
               <p className="font-mono-data text-xs text-[#C6F432] mt-1">
                 {currentHostel.name} · {currentSlot.time}
+                {student ? ` · ${getStudentFirstName(student.name)}` : ''}
               </p>
             </div>
             <button
